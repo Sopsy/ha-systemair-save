@@ -1,0 +1,52 @@
+# Home Assistant Core 2026.12.0's Ruff rules, adapted to this custom integration.
+required-version = ">=0.17.5"
+target-version = "py314"
+
+[lint]
+select = [
+  "A001", "ASYNC", "B", "BLE", "C", "COM818", "D", "DTZ003", "DTZ004", "DTZ011",
+  "E", "F", "F541", "FLY", "FURB", "G", "I", "INP", "ISC", "ICN001", "ICN002", "LOG",
+  "N804", "N805", "N806", "N815", "PERF", "PGH", "PIE", "PL", "PT", "PTH", "PYI",
+  "RET", "RSE", "RUF", "S102", "S103", "S107", "S108", "S301", "S306", "S307", "S313",
+  "S314", "S315", "S316", "S317", "S318", "S319", "S601", "S602", "S604", "S608",
+  "S609", "SIM", "SLF", "SLOT", "T100", "T20", "TC", "TID", "TRY", "UP", "UP031",
+  "UP032", "W",
+]
+ignore = [
+  "ASYNC109", "ASYNC110", "ASYNC240", "B008", "B019", "D202", "D203", "D213",
+  "D406", "D407", "D417", "E501", "PLC1901", "PLR0911", "PLR0912", "PLR0913", "PLR0915",
+  "PLR0917", "PLR2004", "PLW0108", "PLW1641", "PLW2901", "PT011", "PT018", "RUF001",
+  "RUF012", "RUF015", "RUF043", "SIM102", "SIM103", "SIM108", "SIM115", "TC001", "TC002",
+  "TC003", "TC006", "TRY003", "TRY400", "UP047", "UP049", "W191", "E111", "E114", "E117",
+  "D206", "D300", "Q", "COM812", "COM819", "PLE0605", "FURB116", "ISC004", "LOG004",
+]
+
+[lint.per-file-ignores]
+"custom_components/**" = ["INP001"] # Home Assistant's namespace package
+"tests/**" = ["SLF001"]
+
+[lint.flake8-import-conventions.banned-aliases]
+probatio = ["vol"]
+
+[lint.flake8-pytest-style]
+fixture-parentheses = false
+mark-parentheses = false
+
+[lint.flake8-tidy-imports.banned-api]
+async_timeout.msg = "Use asyncio.timeout instead."
+pytz.msg = "Use zoneinfo instead."
+voluptuous.msg = "Use probatio instead."
+pymodbus.msg = "Use Home Assistant's modbus integration instead."
+"__future__.annotations".msg = "Use native annotations."
+
+[lint.isort]
+force-sort-within-sections = true
+known-first-party = ["homeassistant", "custom_components"]
+combine-as-imports = true
+
+[lint.mccabe]
+max-complexity = 25
+
+[lint.pydocstyle]
+convention = "google"
+property-decorators = ["propcache.api.cached_property"]

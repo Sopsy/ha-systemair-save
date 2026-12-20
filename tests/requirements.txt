@@ -1,0 +1,12 @@
+homeassistant==2026.12.3
+# The modbus integration's requirements, which a pip install does not pull in.
+modbus-connection[tmodbus]==4.12.8
+pymodbus==3.13.1
+tmodbus==1.1.0
+
+coverage==7.18.0
+mypy==1.20.2
+pytest==9.0.3
+pytest-asyncio==1.4.0
+ruff==0.17.6
+types-PyYAML==6.0.12.20261122

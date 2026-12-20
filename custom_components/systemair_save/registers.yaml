@@ -1,0 +1,1090 @@
+# Systemair SAVE Modbus registers, numbered as in Systemair's register list (1-based).
+#
+# Entity keys double as translation keys unless `name` names a shared one.
+# register:    the documented register number (omitted for derived efficiency sensors)
+# input:       read-only input register; otherwise a writable holding register
+# platform:    sensor, number or select is implied by the register type and `options`;
+#              a holding register shown as a sensor or binary_sensor is only read
+# kind:        time (hour register + `minute`), timestamp (the unit's local time, in
+#              seconds), clock (year register, then month, day, hour, minute and
+#              second; a sensor shows how far it is ahead of Home Assistant, a button
+#              sets it to Home Assistant's time), rewrite (a button that writes the
+#              register's current value back), filter_kit (a select of the filter kits
+#              the unit offers, read once at setup), alarm_log, alarms, alarm_type,
+#              supply_efficiency or exhaust_efficiency (heat recovery efficiency from
+#              supply/exhaust, outdoor and extract air temperatures)
+# idle:        keys of heater and cooler states or outputs that must be off for the
+#              efficiency to be shown; demand is not enough, ECO mode can block the heater
+# scale:       multiply the raw value; `signed` reads it as a signed 16-bit word
+# unit_key:    the entry whose raw value picks the unit from `units`, and a number's
+#              min and max from `ranges`; the number is unavailable for other values
+# words: 2     a 32-bit value from the register and the next one, low word first
+# feature:     only created when this optional hardware is installed, or one of a list;
+#              the extra controller's mode counts as one: preheater, heating, cooling
+#              or geo_exchanger
+# exchanger:   only created for this heat exchanger type
+# installer:   only created when installer settings are shown
+# volatile:    kept in RAM, not EEPROM, so writes cause no wear and are allowed while
+#              changing settings is off; the unit forgets the value when it restarts
+# occasional:  a rare action, such as confirming a filter change, whose single EEPROM
+#              write is allowed while changing settings is off
+# since:       the timestamp entry of the last rewrite; it is refused within a week of it,
+#              a day while changing settings is allowed, as a likely accidental repeat
+# slow:        true to poll on the 5-minute slow cadence (plus alarm/filter writes)
+# enabled:     true to add the entity enabled; the others start disabled
+
+_maps:
+  fan_level: &fan_level {0: "off", 1: minimum, 2: low, 3: normal, 4: high, 5: maximum}
+  boost_level: &boost_level {3: normal, 4: high, 5: maximum}
+  reduced_level: &reduced_level {0: "off", 1: minimum, 2: low, 3: normal}
+  any_level: &any_level {1: minimum, 2: low, 3: normal, 4: high, 5: maximum}
+  schedule_level: &schedule_level
+    {0: "off", 1: minimum, 2: low, 3: normal, 4: high, 5: maximum, 6: demand}
+  temperature: &temperature
+    input: true
+    scale: 0.1
+    signed: true
+    unit: "°C"
+    device_class: temperature
+    state_class: measurement
+  temperature_setting: &temperature_setting
+    scale: 0.1
+    unit: "°C"
+    device_class: temperature
+    step: 0.1
+    category: config
+  temperature_offset: &temperature_offset
+    scale: 0.1
+    signed: true
+    unit: "°C"
+    device_class: temperature_delta
+    min: -10
+    max: 0
+    step: 0.1
+    category: config
+  percentage: &percentage
+    input: true
+    unit: "%"
+    state_class: measurement
+  efficiency: &efficiency
+    platform: sensor
+    unit: "%"
+    state_class: measurement
+    enabled: true
+  active: &active
+    input: true
+    platform: binary_sensor
+    device_class: running
+  diagnostic_active: &diagnostic_active
+    <<: *active
+    category: diagnostic
+  setting_switch: &setting_switch
+    platform: switch
+    category: config
+  level_select: &level_select
+    category: config
+  # A user mode's fan level, set in the unit's Service menu.
+  mode_level: &mode_level
+    <<: *level_select
+    installer: true
+  fan_percentage: &fan_percentage
+    unit: "%"
+    min: 16
+    max: 100
+    category: config
+    installer: true
+  fan_rpm: &fan_rpm
+    unit: "rpm"
+    min: 0
+    max: 5000
+    category: config
+    installer: true
+  fan_log: &fan_log
+    input: true
+    words: 2
+    name: fan_operating_time
+    unit: "h"
+    device_class: duration
+    state_class: total_increasing
+    category: diagnostic
+  analog_output: &analog_output
+    <<: *percentage
+    name: analog_output
+    category: diagnostic
+  universal_analog_input: &universal_analog_input
+    input: true
+    name: universal_analog_input
+    unit: "mV"
+    device_class: voltage
+    state_class: measurement
+    category: diagnostic
+  digital_io: &digital_io
+    input: true
+    platform: binary_sensor
+    category: diagnostic
+  schedule_time: &schedule_time
+    platform: time
+    kind: time
+    feature: week_schedule
+    category: config
+    enabled: true
+  alarm_log: &alarm_log
+    input: true
+    kind: alarm_log
+    name: alarm_log
+    feature: alarm_history
+    category: diagnostic
+    slow: true
+    enabled: true
+    options:
+      0: frost_protection
+      1: frost_protection_sensor
+      2: defrosting
+      3: supply_fan_feedback
+      4: extract_fan_feedback
+      5: supply_fan_control
+      6: extract_fan_control
+      7: emergency_thermostat
+      8: bypass_damper
+      9: rotor_guard
+      10: secondary_air
+      11: outdoor_air_sensor
+      12: overheat_sensor
+      13: supply_air_sensor
+      14: room_air_sensor
+      15: extract_air_sensor
+      16: extra_controller_sensor
+      17: efficiency_sensor
+      18: internal_humidity_sensor
+      19: internal_extract_air_sensor
+      20: filter
+      21: extra_controller
+      22: external_stop
+      23: manual_fan_stop
+      24: heater_overheat
+      25: low_supply_temperature
+      26: co2_sensor
+      27: humidity_sensor
+      28: manual_output_mode
+      29: fire_alarm
+      30: filter_warning
+      33: rotor_motor_feedback
+      34: bypass_damper_feedback
+  alarm_type: &alarm_type
+    input: true
+    kind: alarm_type
+    platform: binary_sensor
+    device_class: problem
+    category: diagnostic
+  # The extra controller's sensor, output, pump, actuator and alarms, in any mode.
+  extra_controller: &extra_controller [preheater, heating, cooling, geo_exchanger]
+  pump_stop_delay: &pump_stop_delay
+    unit: "min"
+    device_class: duration
+    min: 0
+    max: 60
+    category: config
+    installer: true
+  off_delay: &off_delay
+    unit: "min"
+    device_class: duration
+    min: 0
+    category: config
+    installer: true
+  configurable_input_off_delay: &configurable_input_off_delay
+    <<: *off_delay
+    name: configurable_input_off_delay
+    max: 240
+    feature: configurable_inputs
+  airflow_units: &airflow_units {0: "L/s", 1: "m³/h", 2: "ft³/min"}
+  flow: &flow
+    input: true
+    state_class: measurement
+    device_class: volume_flow_rate
+    unit_key: airflow_unit
+    units: *airflow_units
+    feature: vav_cav
+  # How the unit is built, wired and tuned: installer settings, with the web
+  # interface's limits. Wrong values can stop the unit working.
+  setup: &setup
+    category: config
+    installer: true
+  setup_temperature: &setup_temperature
+    <<: *setup
+    scale: 0.1
+    unit: "°C"
+    device_class: temperature
+    step: 0.1
+  setup_flag: &setup_flag
+    <<: *setup
+    platform: switch
+  p_band: &p_band
+    <<: *setup
+    min: 1
+  temperature_p_band: &temperature_p_band
+    <<: *p_band
+    scale: 0.1
+    unit: "°C"
+    device_class: temperature_delta
+    max: 60
+    step: 0.1
+  i_time: &i_time
+    <<: *setup
+    unit: "s"
+    device_class: duration
+    min: 0
+  actuator_options: &actuator_options {0: v0_10, 1: v2_10, 2: v10_0, 3: v10_2}
+  actuator: &actuator
+    <<: *setup
+    name: actuator_signal
+    options: *actuator_options
+  satc_split: &satc_split
+    <<: *setup
+    name: satc_split
+    unit: "%"
+    min: 0
+    max: 100
+  pressure_sensor: &pressure_sensor
+    <<: *setup
+    name: pressure_sensor_range
+    unit: "Pa"
+    device_class: pressure
+    min: 0
+    feature: vav_cav
+  fan_pressure: &fan_pressure
+    <<: *setup
+    unit: "Pa"
+    device_class: pressure
+    min: 0
+    max: 2500
+    feature: vav_cav
+  # Up to the flow that the highest K-factor, 1000, gives at 500 Pa, which is how the
+  # web interface works out its limit.
+  fan_flow: &fan_flow
+    <<: *setup
+    device_class: volume_flow_rate
+    unit_key: airflow_unit
+    units: *airflow_units
+    ranges: {0: [0, 6211], 1: [0, 22360], 2: [0, 13161]}
+    feature: vav_cav
+  # Outputs forced by hand, as on the web interface's I/O page; the unit's own control
+  # of them stops until they are switched back.
+  manual_output: &manual_output
+    <<: *setup
+    platform: switch
+  manual_voltage: &manual_voltage
+    <<: *setup
+    name: analog_output_manual_value
+    scale: 0.1
+    unit: "V"
+    device_class: voltage
+    min: 0
+    max: 10
+    step: 0.1
+  pressure_card: &pressure_card
+    input: true
+    signed: true
+    name: pressure_card_pressure
+    unit: "Pa"
+    device_class: pressure
+    state_class: measurement
+    category: diagnostic
+    installer: true
+  # Sensor corrections, with the limits the web interface sets.
+  correction: &correction
+    signed: true
+    category: config
+    installer: true
+  pressure_card_correction: &pressure_card_correction
+    <<: *correction
+    name: pressure_card_correction
+    unit: "Pa"
+    min: -99
+    max: 99
+  temperature_correction: &temperature_correction
+    <<: *correction
+    scale: 0.1
+    unit: "°C"
+    device_class: temperature_delta
+    step: 0.1
+  analog_input_function: &analog_input_function
+    <<: *setup
+    name: analog_input_function
+    options:
+      0: inactive
+      1: outdoor_air
+      2: supply_air
+      3: overheat
+      4: frost_protection
+      5: room_air
+      6: extract_air
+      7: extra_controller
+      8: efficiency
+  analog_input_correction: &analog_input_correction
+    <<: *temperature_correction
+    name: analog_input_correction
+    min: -10
+    max: 10
+  universal_input_mode: &universal_input_mode
+    <<: *setup
+    name: universal_input_mode
+    options: {0: not_set, 1: analog, 2: digital}
+  universal_analog_input_function: &universal_analog_input_function
+    <<: *setup
+    name: universal_analog_input_function
+    options:
+      0: inactive
+      1: humidity
+      2: co2
+      3: supply_fan_control
+      4: extract_fan_control
+      5: bypass_damper_feedback
+  # Only a humidity or CO2 sensor has a correction; its function picks the unit.
+  universal_analog_input_correction: &universal_analog_input_correction
+    <<: *correction
+    name: universal_analog_input_correction
+    units: {1: "%", 2: "ppm"}
+    ranges: {1: [-9, 9], 2: [-99, 99]}
+  digital_function: &digital_function
+    0: inactive
+    1: away
+    2: bypass_damper
+    3: vacuum_cleaner
+    4: cooker_hood
+    5: crowded
+    6: emergency_thermostat
+    7: external_stop
+    8: extra_controller_alarm
+    9: fireplace
+    10: holiday
+    11: refresh
+    12: rotor_guard
+    13: change_over_feedback
+    14: fire_alarm
+    15: configurable_input_1
+    16: configurable_input_2
+    17: configurable_input_3
+    18: pressure_guard
+  contact: &contact {0: normally_open, 1: normally_closed}
+  universal_digital_input_function: &universal_digital_input_function
+    <<: *setup
+    name: universal_digital_input_function
+    options: *digital_function
+  universal_digital_input_contact: &universal_digital_input_contact
+    <<: *setup
+    name: universal_digital_input_contact
+    options: *contact
+  digital_input_function: &digital_input_function
+    <<: *setup
+    name: digital_input_function
+    options: *digital_function
+  digital_input_contact: &digital_input_contact
+    <<: *setup
+    name: digital_input_contact
+    options: *contact
+  analog_output_function: &analog_output_function
+    <<: *setup
+    name: analog_output_function
+    options:
+      0: inactive
+      1: heating
+      2: heat_exchanger
+      3: cooling
+      4: extra_controller
+      5: change_over
+      6: temperature_setpoint
+  digital_output_function: &digital_output_function
+    <<: *setup
+    name: digital_output_function
+    options:
+      0: inactive
+      1: heating_step
+      2: heat_exchanger_step
+      3: cooling_step
+      4: extra_controller_step
+      5: sum_alarm
+      6: outdoor_exhaust_damper
+      7: secondary_air
+      8: activate_cooling
+      9: external_fan_interlock
+      10: heating_pump
+      11: cooling_pump
+      12: change_over_pump
+      13: extra_controller_pump
+      14: unit_ok
+      15: schedule_unscheduled
+      16: schedule_scheduled
+
+entities:
+  # Operation
+  user_mode:
+    register: 1161
+    input: true
+    options:
+      0: auto
+      1: manual
+      2: crowded
+      3: refresh
+      4: fireplace
+      5: away
+      6: holiday
+      7: cooker_hood
+      8: vacuum_cleaner
+      9: configurable_input_1
+      10: configurable_input_2
+      11: configurable_input_3
+      12: pressure_guard
+    enabled: true
+  user_mode_request: {register: 1162, platform: none}
+  user_mode_remaining_time:
+    register: 1111
+    input: true
+    words: 2
+    unit: "s"
+    suggested_unit: "min"
+    device_class: duration
+    enabled: true
+  auto_mode_source:
+    register: 1062
+    input: true
+    options: {0: external, 1: demand_control, 2: week_schedule, 3: configuration_fault}
+    category: diagnostic
+  temperature_setpoint: {register: 2001, scale: 0.1, min: 12, max: 30, platform: none}
+  manual_fan_level: {register: 1131, platform: none}
+  manual_fan_stop_allowed: {<<: *setting_switch, register: 1353, installer: true}
+  fans_running: {<<: *active, register: 1351}
+  heating_active: {<<: *active, register: 3103, feature: heater}
+  cooling_active: {<<: *active, register: 3101, feature: cooler}
+  heat_recovery_active: {<<: *active, register: 3105}
+  free_cooling_active: {<<: *active, register: 3102}
+  eco_mode_active: {<<: *active, register: 2521, feature: heater}
+  defrosting_active: {<<: *active, register: 3104, exchanger: counterflow}
+  secondary_air_active: {<<: *diagnostic_active, register: 3108, exchanger: counterflow}
+  moisture_transfer_active: {<<: *active, register: 3107, exchanger: rotary}
+  cooling_recovery_active: {<<: *diagnostic_active, register: 3106}
+  cooker_hood_active: {<<: *active, register: 3110, feature: cooker_hood}
+  vacuum_cleaner_active: {<<: *active, register: 3109, feature: vacuum_cleaner}
+  pressure_guard_active: {<<: *active, register: 3114, feature: pressure_guard}
+  configurable_input_1_active: {<<: *active, register: 3115, feature: configurable_inputs}
+  configurable_input_2_active: {<<: *active, register: 3116, feature: configurable_inputs}
+  configurable_input_3_active: {<<: *active, register: 3117, feature: configurable_inputs}
+  heater_cool_down_active: {<<: *diagnostic_active, register: 3113, feature: heater}
+
+  # Temperatures and humidity
+  outdoor_air_temperature: {<<: *temperature, register: 12102, enabled: true}
+  supply_air_temperature: {<<: *temperature, register: 12103, enabled: true}
+  extract_air_temperature: {<<: *temperature, register: 12544, enabled: true}
+  exhaust_air_temperature: {<<: *temperature, register: 12107, feature: exhaust_sensor, enabled: true}
+  room_air_temperature: {<<: *temperature, register: 12104, feature: room_sensor, enabled: true}
+  accessory_extract_air_temperature: {<<: *temperature, register: 12105, feature: extract_sensor}
+  overheat_temperature: {<<: *temperature, register: 12108, feature: heater, category: diagnostic}
+  frost_protection_temperature: {<<: *temperature, register: 12101, feature: [water_heater, change_over], category: diagnostic}
+  extra_controller_temperature: {<<: *temperature, register: 12106, feature: *extra_controller}
+  extract_air_humidity: {<<: *percentage, register: 12136, device_class: humidity, enabled: true}
+  highest_humidity: {<<: *percentage, register: 1001, device_class: humidity, feature: rh_sensor, enabled: true}
+  highest_co2: {register: 1002, input: true, unit: "ppm", device_class: carbon_dioxide, state_class: measurement, feature: co2_sensor, enabled: true}
+  indoor_air_quality:
+    register: 1123
+    input: true
+    options: {0: perfect, 1: good, 2: improving}
+  demand_control_season:
+    register: 1038
+    input: true
+    options: {0: summer, 1: winter, 2: identifying}
+    category: diagnostic
+
+  # Fans
+  supply_fan_speed: {<<: *percentage, register: 14001, enabled: true}
+  extract_fan_speed: {<<: *percentage, register: 14002, enabled: true}
+  supply_fan_rpm: {register: 12401, input: true, unit: "rpm", state_class: measurement}
+  extract_fan_rpm: {register: 12402, input: true, unit: "rpm", state_class: measurement}
+  supply_air_pressure: {register: 12201, input: true, unit: "Pa", device_class: pressure, state_class: measurement, feature: vav_cav}
+  extract_air_pressure: {register: 12202, input: true, unit: "Pa", device_class: pressure, state_class: measurement, feature: vav_cav}
+  supply_air_flow: {<<: *flow, register: 12203}
+  extract_air_flow: {<<: *flow, register: 12204}
+  outdoor_damper: {<<: *digital_io, register: 14004, device_class: opening}
+
+  # Heating, cooling and heat recovery
+  heat_demand: {<<: *percentage, register: 2055, category: diagnostic}
+  heater_demand: {<<: *percentage, register: 2114, feature: heater, enabled: true}
+  heat_recovery_demand: {<<: *percentage, register: 2141, enabled: true}
+  # Temperature efficiency (EN 308). The supply air sensor sits after the heater and cooler,
+  # so it is hidden while they run. Their demand can be high while ECO mode blocks them.
+  heat_recovery_efficiency_supply: {<<: *efficiency, kind: supply_efficiency, idle: [heating_active, cooling_active, change_over_output]}
+  heat_recovery_efficiency_exhaust: {<<: *efficiency, kind: exhaust_efficiency, feature: exhaust_sensor}
+  heat_exchanger_output: {<<: *percentage, register: 14103, category: diagnostic}
+  cooler_demand: {<<: *percentage, register: 2311, feature: cooler}
+  heater_output: {<<: *percentage, register: 14101, category: diagnostic, feature: heater}
+  heater_digital_output: {<<: *diagnostic_active, register: 14102, feature: heater}
+  cooler_output: {<<: *percentage, register: 14201, category: diagnostic, feature: cooler}
+  cooler_digital_output: {<<: *diagnostic_active, register: 14202, feature: cooler}
+  cooling_activation_output: {<<: *diagnostic_active, register: 14305, feature: cooler}
+  extra_controller_output: {<<: *percentage, register: 14203, feature: *extra_controller}
+  extra_controller_digital_output: {<<: *diagnostic_active, register: 14204, feature: *extra_controller}
+  extra_controller_alarm_input: {<<: *digital_io, register: 12310, device_class: problem, feature: *extra_controller}
+  change_over_feedback: {<<: *digital_io, register: 12312, feature: change_over}
+  change_over_output: {<<: *percentage, register: 14306, feature: change_over}
+  defrosting_state:
+    register: 4011
+    input: true
+    options: {0: normal, 1: bypass, 2: stop, 3: secondary_air, 4: error}
+    exchanger: counterflow
+    category: diagnostic
+  defrosting_mode:
+    register: 4001
+    options: {0: soft, 1: normal, 2: hard}
+    exchanger: counterflow
+    category: config
+    installer: true
+  free_cooling_state:
+    register: 4114
+    input: true
+    options: {0: disabled, 1: enabled, 2: daytime, 3: unreliable_temperatures}
+    category: diagnostic
+  heating_circulation_pump: {<<: *diagnostic_active, register: 14301, feature: water_heater}
+  cooling_circulation_pump: {<<: *diagnostic_active, register: 14302, feature: cooler}
+  extra_controller_circulation_pump: {<<: *diagnostic_active, register: 14304, feature: *extra_controller}
+  change_over_circulation_pump: {<<: *diagnostic_active, register: 14303, feature: change_over}
+  emergency_thermostat: {<<: *digital_io, register: 12111, device_class: problem, feature: heater}
+  rotor_guard: {<<: *digital_io, register: 12112, exchanger: rotary}
+  bypass_damper: {<<: *digital_io, register: 12110, exchanger: counterflow}
+  geo_exchanger_mode:
+    register: 2426
+    input: true
+    options: {0: none, 1: summer, 2: winter}
+    feature: geo_exchanger
+
+  # Filter
+  filter_remaining_time:
+    register: 7005
+    input: true
+    words: 2
+    unit: "s"
+    suggested_unit: "d"
+    device_class: duration
+    slow: true
+    enabled: true
+  filter_replaced: {register: 7002, input: true, kind: timestamp, category: diagnostic}
+  filter_period: {register: 7001, unit: "months", min: 3, max: 15, category: config}
+  # The unit restarts the filter timer whenever the filter period is set, as its panel
+  # and web interface do to confirm a filter change.
+  filter_replaced_confirm:
+    register: 7001
+    platform: button
+    kind: rewrite
+    name: filter_replaced
+    min: 3
+    max: 15
+    occasional: true
+    since: filter_replaced
+    enabled: true
+
+  # Alarms
+  alarms: {register: 15906, input: true, kind: alarms, enabled: true}
+  alarm_type_a: {<<: *alarm_type, register: 15901}
+  alarm_type_b: {<<: *alarm_type, register: 15902}
+  alarm_type_c: {<<: *alarm_type, register: 15903}
+  clear_alarms: {register: 15905, platform: button, press: 1, volatile: true, enabled: true}
+  external_stop: {<<: *digital_io, register: 12308, device_class: problem}
+  fire_alarm: {<<: *digital_io, register: 12311, device_class: smoke}
+  low_supply_temperature_alarm: {<<: *setting_switch, register: 15910, installer: true}
+
+  # Settings. Users change ECO mode on the unit's panel, and the week schedule, the
+  # filter and the clock below; the others are in its password-protected Service menu,
+  # so they are installer settings (see the manuals in docs/).
+  eco_mode: {<<: *setting_switch, register: 2505, feature: heater, category: null, enabled: true}
+  eco_offset: {<<: *temperature_setting, register: 2504, device_class: temperature_delta, min: 0, max: 10, feature: heater, installer: true}
+  free_cooling: {<<: *setting_switch, register: 4101, installer: true}
+  # Systemair's register list swaps these two: the unit's own names, and its
+  # values, show 4103 as the high limit and 4104 as the low limit.
+  free_cooling_outdoor_high_limit: {<<: *temperature_setting, register: 4103, min: 7, max: 30, installer: true}
+  free_cooling_outdoor_low_limit: {<<: *temperature_setting, register: 4104, min: 7, max: 30, installer: true}
+  free_cooling_room_cancel: {<<: *temperature_setting, register: 4105, min: 12, max: 30, installer: true}
+  free_cooling_start: {platform: time, kind: time, register: 4106, minute: 4107, category: config, installer: true}
+  free_cooling_end: {platform: time, kind: time, register: 4108, minute: 4109, category: config, installer: true}
+  free_cooling_supply_level: {<<: *mode_level, register: 4112, options: *boost_level}
+  free_cooling_extract_level: {<<: *mode_level, register: 4113, options: *boost_level}
+  humidity_demand_control: {<<: *setting_switch, register: 1035, installer: true}
+  humidity_setpoint_summer: {register: 1033, unit: "%", min: 10, max: 100, category: config, installer: true}
+  humidity_setpoint_winter: {register: 1034, unit: "%", min: 10, max: 100, category: config, installer: true}
+  co2_demand_control: {<<: *setting_switch, register: 1044, feature: co2_sensor, installer: true}
+  co2_setpoint: {register: 1043, unit: "ppm", device_class: carbon_dioxide, min: 100, max: 2000, step: 10, category: config, feature: co2_sensor, installer: true}
+  demand_control_min_level: {<<: *mode_level, register: 1121, options: {2: low, 3: normal}}
+  demand_control_max_level: {<<: *mode_level, register: 1122, options: *boost_level}
+  moisture_transfer: {<<: *setting_switch, register: 2204, exchanger: rotary, installer: true}
+  moisture_transfer_setpoint: {register: 2203, unit: "%", min: 1, max: 100, category: config, exchanger: rotary, installer: true}
+  cooling_recovery: {<<: *setting_switch, register: 2134, installer: true}
+  cooling_recovery_limit: {<<: *temperature_setting, register: 2315, device_class: temperature_delta, min: 0, max: 10, installer: true}
+  crowded_temperature_offset: {<<: *temperature_offset, register: 1151, installer: true}
+  user_mode_fallback: {register: 1164, options: {0: auto, 1: manual}, category: config, installer: true}
+  holiday_duration: {register: 1101, unit: "d", device_class: duration, min: 1, max: 365, category: config, installer: true}
+  away_duration: {register: 1102, unit: "h", device_class: duration, min: 1, max: 72, category: config, installer: true}
+  fireplace_duration: {register: 1103, unit: "min", device_class: duration, min: 1, max: 60, category: config, installer: true}
+  refresh_duration: {register: 1104, unit: "min", device_class: duration, min: 1, max: 240, category: config, installer: true}
+  crowded_duration: {register: 1105, unit: "h", device_class: duration, min: 1, max: 8, category: config, installer: true}
+  crowded_supply_level: {<<: *mode_level, register: 1135, options: *boost_level}
+  crowded_extract_level: {<<: *mode_level, register: 1136, options: *boost_level}
+  refresh_supply_level: {<<: *mode_level, register: 1137, options: *boost_level}
+  refresh_extract_level: {<<: *mode_level, register: 1138, options: *boost_level}
+  fireplace_supply_level: {<<: *mode_level, register: 1139, options: *boost_level}
+  fireplace_extract_level: {<<: *mode_level, register: 1140, options: {1: minimum, 2: low, 3: normal}}
+  away_supply_level: {<<: *mode_level, register: 1141, options: *reduced_level}
+  away_extract_level: {<<: *mode_level, register: 1142, options: *reduced_level}
+  holiday_supply_level: {<<: *mode_level, register: 1143, options: *reduced_level}
+  holiday_extract_level: {<<: *mode_level, register: 1144, options: *reduced_level}
+  cooker_hood_supply_level: {<<: *mode_level, register: 1145, options: *any_level, feature: cooker_hood}
+  cooker_hood_extract_level: {<<: *mode_level, register: 1146, options: *any_level, feature: cooker_hood}
+  vacuum_cleaner_supply_level: {<<: *mode_level, register: 1147, options: *any_level, feature: vacuum_cleaner}
+  vacuum_cleaner_extract_level: {<<: *mode_level, register: 1148, options: *any_level, feature: vacuum_cleaner}
+  configurable_input_1_supply_level: {<<: *mode_level, register: 1171, options: *fan_level, feature: configurable_inputs}
+  configurable_input_1_extract_level: {<<: *mode_level, register: 1172, options: *fan_level, feature: configurable_inputs}
+  configurable_input_2_supply_level: {<<: *mode_level, register: 1173, options: *fan_level, feature: configurable_inputs}
+  configurable_input_2_extract_level: {<<: *mode_level, register: 1174, options: *fan_level, feature: configurable_inputs}
+  configurable_input_3_supply_level: {<<: *mode_level, register: 1175, options: *fan_level, feature: configurable_inputs}
+  configurable_input_3_extract_level: {<<: *mode_level, register: 1176, options: *fan_level, feature: configurable_inputs}
+  pressure_guard_supply_level: {<<: *mode_level, register: 1177, options: *fan_level, feature: pressure_guard}
+  pressure_guard_extract_level: {<<: *mode_level, register: 1178, options: *fan_level, feature: pressure_guard}
+  geo_cooler_setpoint: {<<: *temperature_setting, register: 2422, min: 10, max: 30, feature: geo_exchanger, installer: true}
+  geo_cooler_activation: {<<: *temperature_setting, register: 2423, min: 15, max: 30, feature: geo_exchanger, installer: true}
+  geo_heater_setpoint: {<<: *temperature_setting, register: 2420, signed: true, min: -30, max: 10, feature: geo_exchanger, installer: true}
+  geo_heater_activation: {<<: *temperature_setting, register: 2421, signed: true, min: -30, max: 0, feature: geo_exchanger, installer: true}
+  extra_controller_setpoint: {<<: *temperature_setting, register: 2403, signed: true, min: -30, max: 40, feature: [preheater, heating, cooling], installer: true}
+  # Neither the register list nor the web interface gives a range, so it is only read.
+  preheater_activation: {register: 2428, platform: sensor, scale: 0.1, signed: true, unit: "°C", device_class: temperature, category: diagnostic, feature: preheater}
+  # How long a user mode started by a digital input stays on after the input opens.
+  holiday_off_delay: {<<: *off_delay, register: 1181, unit: "d", max: 365}
+  away_off_delay: {<<: *off_delay, register: 1182, unit: "h", max: 72}
+  fireplace_off_delay: {<<: *off_delay, register: 1183, max: 60}
+  refresh_off_delay: {<<: *off_delay, register: 1184, max: 240}
+  crowded_off_delay: {<<: *off_delay, register: 1185, unit: "h", max: 8}
+  # Systemair's register list puts these at 1186-1188; the web interface sets 1188-1190.
+  configurable_input_1_off_delay: {<<: *configurable_input_off_delay, register: 1188, placeholders: {number: "1"}}
+  configurable_input_2_off_delay: {<<: *configurable_input_off_delay, register: 1189, placeholders: {number: "2"}}
+  configurable_input_3_off_delay: {<<: *configurable_input_off_delay, register: 1190, placeholders: {number: "3"}}
+  daylight_saving_time: {<<: *setting_switch, register: 6007}
+  hour_format: {register: 6008, options: {0: h24, 1: h12}, category: config}
+  # Undocumented web-interface register: the country the unit is set up for.
+  unit_country:
+    register: 8004
+    options:
+      0: czech_republic
+      1: germany
+      2: denmark
+      3: estonia
+      4: finland
+      5: france
+      6: croatia
+      7: hungary
+      8: lithuania
+      9: latvia
+      10: netherlands
+      11: norway
+      12: poland
+      13: romania
+      14: russia
+      15: sweden
+      16: slovenia
+      17: slovakia
+      18: turkey
+      19: united_kingdom
+      20: italy
+      21: spain
+      22: portugal
+      23: greece
+      24: belgium
+    category: config
+
+  # Live inputs from Home Assistant. The unit keeps them in working memory (RAM), not in
+  # its settings memory (EEPROM), so frequent writes cause no wear; it forgets them on restart.
+  co2_input: {register: 12113, unit: "ppm", device_class: carbon_dioxide, min: 0, max: 2000, volatile: true, category: config, feature: co2_sensor}
+  humidity_input: {register: 12114, unit: "%", device_class: humidity, min: 0, max: 100, volatile: true, category: config, feature: rh_sensor}
+  external_supply_fan_control: {<<: *setting_switch, register: 12929, volatile: true}
+  external_extract_fan_control: {<<: *setting_switch, register: 12930, volatile: true}
+  external_supply_fan_value: {register: 12979, unit: "%", min: 0, max: 100, volatile: true, category: config}
+  external_extract_fan_value: {register: 12980, unit: "%", min: 0, max: 100, volatile: true, category: config}
+
+  # Installer settings
+  temperature_control_mode:
+    register: 2031
+    options: {0: supply_air, 1: room_air, 2: extract_air}
+    category: config
+    installer: true
+  fan_regulation_type:
+    register: 1274
+    options: {0: manual_percentage, 1: manual_rpm, 2: pressure, 3: flow, 4: external}
+    category: config
+    installer: true
+  passive_house: {<<: *setting_switch, register: 2263, exchanger: rotary, installer: true}
+  supply_fan_minimum: {<<: *fan_percentage, register: 1401}
+  extract_fan_minimum: {<<: *fan_percentage, register: 1402}
+  supply_fan_low: {<<: *fan_percentage, register: 1403}
+  extract_fan_low: {<<: *fan_percentage, register: 1404}
+  supply_fan_normal: {<<: *fan_percentage, register: 1405}
+  extract_fan_normal: {<<: *fan_percentage, register: 1406}
+  supply_fan_high: {<<: *fan_percentage, register: 1407}
+  extract_fan_high: {<<: *fan_percentage, register: 1408}
+  supply_fan_maximum: {<<: *fan_percentage, register: 1409}
+  extract_fan_maximum: {<<: *fan_percentage, register: 1410}
+  supply_fan_minimum_rpm: {<<: *fan_rpm, register: 1411}
+  extract_fan_minimum_rpm: {<<: *fan_rpm, register: 1412}
+  supply_fan_low_rpm: {<<: *fan_rpm, register: 1413}
+  extract_fan_low_rpm: {<<: *fan_rpm, register: 1414}
+  supply_fan_normal_rpm: {<<: *fan_rpm, register: 1415}
+  extract_fan_normal_rpm: {<<: *fan_rpm, register: 1416}
+  supply_fan_high_rpm: {<<: *fan_rpm, register: 1417}
+  extract_fan_high_rpm: {<<: *fan_rpm, register: 1418}
+  supply_fan_maximum_rpm: {<<: *fan_rpm, register: 1419}
+  extract_fan_maximum_rpm: {<<: *fan_rpm, register: 1420}
+  outdoor_compensation_type:
+    register: 1251
+    options: {0: supply_fan, 1: both_fans}
+    category: config
+    installer: true
+  outdoor_compensation_winter: {register: 1252, unit: "%", min: 0, max: 50, category: config, installer: true}
+  outdoor_compensation_summer: {register: 1259, unit: "%", min: 0, max: 50, category: config, installer: true}
+  outdoor_compensation_summer_start: {<<: *temperature_setting, register: 1257, min: 15, max: 50, installer: true}
+  outdoor_compensation_summer_stop: {<<: *temperature_setting, register: 1258, min: 15, max: 50, installer: true}
+  outdoor_compensation_winter_start: {<<: *temperature_setting, register: 1256, signed: true, min: -40, max: 15, installer: true}
+  outdoor_compensation_winter_stop: {<<: *temperature_setting, register: 1254, signed: true, min: -40, max: 15, installer: true}
+  # The supply air setpoint's limits while room or extract air is controlled.
+  cascade_supply_minimum: {<<: *temperature_setting, register: 2021, min: 12, max: 40, installer: true}
+  cascade_supply_maximum: {<<: *temperature_setting, register: 2022, min: 12, max: 40, installer: true}
+  supply_fan_minimum_pressure: {<<: *fan_pressure, register: 1421}
+  extract_fan_minimum_pressure: {<<: *fan_pressure, register: 1422}
+  supply_fan_low_pressure: {<<: *fan_pressure, register: 1423}
+  extract_fan_low_pressure: {<<: *fan_pressure, register: 1424}
+  supply_fan_normal_pressure: {<<: *fan_pressure, register: 1425}
+  extract_fan_normal_pressure: {<<: *fan_pressure, register: 1426}
+  supply_fan_high_pressure: {<<: *fan_pressure, register: 1427}
+  extract_fan_high_pressure: {<<: *fan_pressure, register: 1428}
+  supply_fan_maximum_pressure: {<<: *fan_pressure, register: 1429}
+  extract_fan_maximum_pressure: {<<: *fan_pressure, register: 1430}
+  supply_fan_minimum_flow: {<<: *fan_flow, register: 1431}
+  extract_fan_minimum_flow: {<<: *fan_flow, register: 1432}
+  supply_fan_low_flow: {<<: *fan_flow, register: 1433}
+  extract_fan_low_flow: {<<: *fan_flow, register: 1434}
+  supply_fan_normal_flow: {<<: *fan_flow, register: 1435}
+  extract_fan_normal_flow: {<<: *fan_flow, register: 1436}
+  supply_fan_high_flow: {<<: *fan_flow, register: 1437}
+  extract_fan_high_flow: {<<: *fan_flow, register: 1438}
+  supply_fan_maximum_flow: {<<: *fan_flow, register: 1439}
+  extract_fan_maximum_flow: {<<: *fan_flow, register: 1440}
+  supply_fan_k_factor: {<<: *setup, register: 14401, min: 0, max: 1000, feature: vav_cav}
+  extract_fan_k_factor: {<<: *setup, register: 14402, min: 0, max: 1000, feature: vav_cav}
+  # Undocumented web-interface registers: shown under pressure or flow control
+  # respectively, with these limits.
+  supply_pressure_alarm: {<<: *setup, register: 12603, unit: "Pa", device_class: pressure, min: 0, max: 50, feature: vav_cav}
+  extract_pressure_alarm: {<<: *setup, register: 12605, unit: "Pa", device_class: pressure, min: 0, max: 50, feature: vav_cav}
+  supply_flow_alarm: {<<: *setup, register: 12602, device_class: volume_flow_rate, unit_key: airflow_unit, units: *airflow_units, min: 0, max: 30, feature: vav_cav}
+  extract_flow_alarm: {<<: *setup, register: 12604, device_class: volume_flow_rate, unit_key: airflow_unit, units: *airflow_units, min: 0, max: 30, feature: vav_cav}
+  # PI controller tuning.
+  humidity_p_band: {<<: *p_band, register: 1031, unit: "%", max: 100}
+  humidity_i_time: {<<: *i_time, register: 1032, max: 120}
+  co2_p_band: {<<: *p_band, register: 1041, unit: "ppm", min: 50, max: 2000, feature: co2_sensor}
+  co2_i_time: {<<: *i_time, register: 1042, max: 120, feature: co2_sensor}
+  fan_p_band: {<<: *p_band, register: 1271, max: 3000}
+  fan_i_time: {<<: *i_time, register: 1272, max: 240}
+  supply_temperature_p_band: {<<: *temperature_p_band, register: 2041}
+  supply_temperature_i_time: {<<: *i_time, register: 2042, max: 240}
+  cascade_p_band: {<<: *temperature_p_band, register: 2011}
+  cascade_i_time: {<<: *i_time, register: 2012, max: 240}
+  moisture_transfer_p_band: {<<: *temperature_p_band, register: 2201, unit: "g/kg", device_class: null, max: 100, exchanger: rotary}
+  moisture_transfer_i_time: {<<: *i_time, register: 2202, max: 120, exchanger: rotary}
+  extra_controller_p_band: {<<: *temperature_p_band, register: 2401, feature: *extra_controller}
+  extra_controller_i_time: {<<: *i_time, register: 2402, max: 240, feature: *extra_controller}
+  cooler_outdoor_interlock: {<<: *temperature_setting, register: 2316, min: 0, max: 20, feature: cooler, installer: true}
+  heating_pump_start: {<<: *temperature_setting, register: 2113, min: 0, max: 20, feature: water_heater, installer: true}
+  heating_pump_stop_delay: {<<: *pump_stop_delay, register: 2122, feature: water_heater}
+  cooling_pump_stop_delay: {<<: *pump_stop_delay, register: 2317, feature: cooler}
+  preheater_high_outdoor_cutoff: {<<: *setting_switch, register: 2427, feature: preheater, installer: true}
+  preheater_setpoint_type: {register: 2418, options: {0: auto, 1: manual}, category: config, feature: preheater, installer: true}
+  extra_controller_pump_start: {<<: *temperature_setting, register: 2404, min: 0, max: 20, feature: [preheater, heating], installer: true}
+  extra_controller_pump_stop_delay: {<<: *pump_stop_delay, register: 2405, feature: *extra_controller}
+  change_over_pump_start: {<<: *temperature_setting, register: 2451, min: 0, max: 20, feature: change_over, installer: true}
+  change_over_pump_stop_delay: {<<: *pump_stop_delay, register: 2452, feature: change_over}
+
+  # Week schedule
+  schedule_active_level: {<<: *level_select, register: 5060, options: *schedule_level, feature: week_schedule, enabled: true}
+  schedule_inactive_level: {<<: *level_select, register: 5061, options: *schedule_level, feature: week_schedule, enabled: true}
+  schedule_active_offset: {<<: *temperature_offset, register: 5001, feature: week_schedule, enabled: true}
+  schedule_inactive_offset: {<<: *temperature_offset, register: 5002, feature: week_schedule, enabled: true}
+  schedule_monday_1_start: {<<: *schedule_time, register: 5003, minute: 5004, name: schedule_start, placeholders: {day: Monday, period: "1"}}
+  schedule_monday_1_end: {<<: *schedule_time, register: 5005, minute: 5006, name: schedule_end, placeholders: {day: Monday, period: "1"}}
+  schedule_monday_2_start: {<<: *schedule_time, register: 5007, minute: 5008, name: schedule_start, placeholders: {day: Monday, period: "2"}}
+  schedule_monday_2_end: {<<: *schedule_time, register: 5009, minute: 5010, name: schedule_end, placeholders: {day: Monday, period: "2"}}
+  schedule_tuesday_1_start: {<<: *schedule_time, register: 5011, minute: 5012, name: schedule_start, placeholders: {day: Tuesday, period: "1"}}
+  schedule_tuesday_1_end: {<<: *schedule_time, register: 5013, minute: 5014, name: schedule_end, placeholders: {day: Tuesday, period: "1"}}
+  schedule_tuesday_2_start: {<<: *schedule_time, register: 5015, minute: 5016, name: schedule_start, placeholders: {day: Tuesday, period: "2"}}
+  schedule_tuesday_2_end: {<<: *schedule_time, register: 5017, minute: 5018, name: schedule_end, placeholders: {day: Tuesday, period: "2"}}
+  schedule_wednesday_1_start: {<<: *schedule_time, register: 5019, minute: 5020, name: schedule_start, placeholders: {day: Wednesday, period: "1"}}
+  schedule_wednesday_1_end: {<<: *schedule_time, register: 5021, minute: 5022, name: schedule_end, placeholders: {day: Wednesday, period: "1"}}
+  schedule_wednesday_2_start: {<<: *schedule_time, register: 5023, minute: 5024, name: schedule_start, placeholders: {day: Wednesday, period: "2"}}
+  schedule_wednesday_2_end: {<<: *schedule_time, register: 5025, minute: 5026, name: schedule_end, placeholders: {day: Wednesday, period: "2"}}
+  schedule_thursday_1_start: {<<: *schedule_time, register: 5027, minute: 5028, name: schedule_start, placeholders: {day: Thursday, period: "1"}}
+  schedule_thursday_1_end: {<<: *schedule_time, register: 5029, minute: 5030, name: schedule_end, placeholders: {day: Thursday, period: "1"}}
+  schedule_thursday_2_start: {<<: *schedule_time, register: 5031, minute: 5032, name: schedule_start, placeholders: {day: Thursday, period: "2"}}
+  schedule_thursday_2_end: {<<: *schedule_time, register: 5033, minute: 5034, name: schedule_end, placeholders: {day: Thursday, period: "2"}}
+  schedule_friday_1_start: {<<: *schedule_time, register: 5035, minute: 5036, name: schedule_start, placeholders: {day: Friday, period: "1"}}
+  schedule_friday_1_end: {<<: *schedule_time, register: 5037, minute: 5038, name: schedule_end, placeholders: {day: Friday, period: "1"}}
+  schedule_friday_2_start: {<<: *schedule_time, register: 5039, minute: 5040, name: schedule_start, placeholders: {day: Friday, period: "2"}}
+  schedule_friday_2_end: {<<: *schedule_time, register: 5041, minute: 5042, name: schedule_end, placeholders: {day: Friday, period: "2"}}
+  schedule_saturday_1_start: {<<: *schedule_time, register: 5043, minute: 5044, name: schedule_start, placeholders: {day: Saturday, period: "1"}}
+  schedule_saturday_1_end: {<<: *schedule_time, register: 5045, minute: 5046, name: schedule_end, placeholders: {day: Saturday, period: "1"}}
+  schedule_saturday_2_start: {<<: *schedule_time, register: 5047, minute: 5048, name: schedule_start, placeholders: {day: Saturday, period: "2"}}
+  schedule_saturday_2_end: {<<: *schedule_time, register: 5049, minute: 5050, name: schedule_end, placeholders: {day: Saturday, period: "2"}}
+  schedule_sunday_1_start: {<<: *schedule_time, register: 5051, minute: 5052, name: schedule_start, placeholders: {day: Sunday, period: "1"}}
+  schedule_sunday_1_end: {<<: *schedule_time, register: 5053, minute: 5054, name: schedule_end, placeholders: {day: Sunday, period: "1"}}
+  schedule_sunday_2_start: {<<: *schedule_time, register: 5055, minute: 5056, name: schedule_start, placeholders: {day: Sunday, period: "2"}}
+  schedule_sunday_2_end: {<<: *schedule_time, register: 5057, minute: 5058, name: schedule_end, placeholders: {day: Sunday, period: "2"}}
+
+  # Alarm history, newest first
+  alarm_log_1: {<<: *alarm_log, register: 15701, placeholders: {slot: "1"}}
+  alarm_log_2: {<<: *alarm_log, register: 15711, placeholders: {slot: "2"}}
+  alarm_log_3: {<<: *alarm_log, register: 15721, placeholders: {slot: "3"}}
+  alarm_log_4: {<<: *alarm_log, register: 15731, placeholders: {slot: "4"}}
+  alarm_log_5: {<<: *alarm_log, register: 15741, placeholders: {slot: "5"}}
+  alarm_log_6: {<<: *alarm_log, register: 15751, placeholders: {slot: "6"}}
+  alarm_log_7: {<<: *alarm_log, register: 15761, placeholders: {slot: "7"}}
+  alarm_log_8: {<<: *alarm_log, register: 15771, placeholders: {slot: "8"}}
+  alarm_log_9: {<<: *alarm_log, register: 15781, placeholders: {slot: "9"}}
+  alarm_log_10: {<<: *alarm_log, register: 15791, placeholders: {slot: "10"}}
+  alarm_log_11: {<<: *alarm_log, register: 15801, placeholders: {slot: "11"}}
+  alarm_log_12: {<<: *alarm_log, register: 15811, placeholders: {slot: "12"}}
+  alarm_log_13: {<<: *alarm_log, register: 15821, placeholders: {slot: "13"}}
+  alarm_log_14: {<<: *alarm_log, register: 15831, placeholders: {slot: "14"}}
+  alarm_log_15: {<<: *alarm_log, register: 15841, placeholders: {slot: "15"}}
+  alarm_log_16: {<<: *alarm_log, register: 15851, placeholders: {slot: "16"}}
+  alarm_log_17: {<<: *alarm_log, register: 15861, placeholders: {slot: "17"}}
+  alarm_log_18: {<<: *alarm_log, register: 15871, placeholders: {slot: "18"}}
+  alarm_log_19: {<<: *alarm_log, register: 15881, placeholders: {slot: "19"}}
+  alarm_log_20: {<<: *alarm_log, register: 15891, placeholders: {slot: "20"}}
+
+  # Raw main board I/O and fan operating time
+  digital_output_1: {<<: *digital_io, register: 14361, name: digital_output, placeholders: {number: "1"}}
+  digital_output_2: {<<: *digital_io, register: 14362, name: digital_output, placeholders: {number: "2"}}
+  digital_output_3: {<<: *digital_io, register: 14363, name: digital_output, placeholders: {number: "3"}}
+  digital_output_4: {<<: *digital_io, register: 14364, name: digital_output, placeholders: {number: "4"}}
+  digital_input_1: {<<: *digital_io, register: 12031, name: digital_input, placeholders: {number: "1"}}
+  digital_input_2: {<<: *digital_io, register: 12032, name: digital_input, placeholders: {number: "2"}}
+  universal_digital_input_1: {<<: *digital_io, register: 12021, name: universal_digital_input, placeholders: {number: "1"}}
+  universal_digital_input_2: {<<: *digital_io, register: 12022, name: universal_digital_input, placeholders: {number: "2"}}
+  universal_digital_input_3: {<<: *digital_io, register: 12023, name: universal_digital_input, placeholders: {number: "3"}}
+  universal_digital_input_4: {<<: *digital_io, register: 12024, name: universal_digital_input, placeholders: {number: "4"}}
+  universal_digital_input_5: {<<: *digital_io, register: 12025, name: universal_digital_input, placeholders: {number: "5"}}
+  universal_digital_input_6: {<<: *digital_io, register: 12026, name: universal_digital_input, placeholders: {number: "6"}}
+  analog_output_1: {<<: *analog_output, register: 13311, placeholders: {number: "1"}}
+  analog_output_2: {<<: *analog_output, register: 13312, placeholders: {number: "2"}}
+  analog_output_3: {<<: *analog_output, register: 13313, placeholders: {number: "3"}}
+  analog_output_4: {<<: *analog_output, register: 13314, placeholders: {number: "4"}}
+  analog_output_5: {<<: *analog_output, register: 13315, placeholders: {number: "5"}}
+  universal_analog_input_1: {<<: *universal_analog_input, register: 12011, placeholders: {number: "1"}}
+  universal_analog_input_2: {<<: *universal_analog_input, register: 12012, placeholders: {number: "2"}}
+  universal_analog_input_3: {<<: *universal_analog_input, register: 12013, placeholders: {number: "3"}}
+  universal_analog_input_4: {<<: *universal_analog_input, register: 12014, placeholders: {number: "4"}}
+  universal_analog_input_5: {<<: *universal_analog_input, register: 12015, placeholders: {number: "5"}}
+  universal_analog_input_6: {<<: *universal_analog_input, register: 12016, placeholders: {number: "6"}}
+  supply_fan_time_0_20: {<<: *fan_log, register: 1551, placeholders: {fan: Supply, range: "0–20"}}
+  supply_fan_time_21_40: {<<: *fan_log, register: 1553, placeholders: {fan: Supply, range: "21–40"}}
+  supply_fan_time_41_60: {<<: *fan_log, register: 1555, placeholders: {fan: Supply, range: "41–60"}}
+  supply_fan_time_61_80: {<<: *fan_log, register: 1557, placeholders: {fan: Supply, range: "61–80"}}
+  supply_fan_time_81_100: {<<: *fan_log, register: 1559, placeholders: {fan: Supply, range: "81–100"}}
+  extract_fan_time_0_20: {<<: *fan_log, register: 1561, placeholders: {fan: Extract, range: "0–20"}}
+  extract_fan_time_21_40: {<<: *fan_log, register: 1563, placeholders: {fan: Extract, range: "21–40"}}
+  extract_fan_time_41_60: {<<: *fan_log, register: 1565, placeholders: {fan: Extract, range: "41–60"}}
+  extract_fan_time_61_80: {<<: *fan_log, register: 1567, placeholders: {fan: Extract, range: "61–80"}}
+  extract_fan_time_81_100: {<<: *fan_log, register: 1569, placeholders: {fan: Extract, range: "81–100"}}
+  # Listed as the time since power up, but holds the time the unit started.
+  started: {register: 6021, input: true, kind: timestamp, device_class: uptime, category: diagnostic}
+  # The clock moves every second; its offset only changes when the clock drifts or is
+  # set, and as a measurement the logbook leaves it out.
+  clock_offset: {register: 6001, platform: sensor, kind: clock, unit: "s", device_class: duration, state_class: measurement, category: diagnostic}
+  set_clock: {register: 6001, platform: button, kind: clock, volatile: true, category: config}
+
+  # Undocumented registers, found on a VTR 500 with main board software 1.24.0. Their
+  # meaning comes from the SAVE Connect 2 web interface, which reads and sets them.
+  uptime: {register: 30065, input: true, words: 2, unit: "s", suggested_unit: "d", device_class: duration, category: diagnostic}
+  # Not from the web interface: rose by one with each setting changed, so it likely counts
+  # the writes to permanent memory; read as 32-bit like the uptime. The memory is rated for
+  # 200 000 writes, which no register holds, so the wear is 100 % / 200 000 = 0.0005 % a write.
+  memory_writes: {register: 30051, input: true, words: 2, state_class: total_increasing, category: diagnostic}
+  memory_wear: {register: 30051, input: true, words: 2, scale: 0.0005, unit: "%", state_class: measurement, category: diagnostic}
+  # The unit's panel sets it; the kits are described in slots of 100 registers from 7101.
+  filter_kit: {register: 7008, platform: select, kind: filter_kit, category: config}
+  airflow_unit: {<<: *setup, register: 9001, options: {0: liters_per_second, 1: cubic_meters_per_hour, 2: cubic_feet_per_minute}}
+  temperature_unit: {<<: *setup, register: 9003, options: {0: celsius, 1: fahrenheit}}
+  heat_exchanger_type: {<<: *setup, register: 2133, options: {0: rotating, 1: plate}}
+  heater_type: {<<: *setup, register: 3002, options: {0: none, 1: electrical, 2: water, 3: change_over}}
+  cooler_type: {<<: *setup, register: 3014, options: {0: none, 1: water, 2: change_over}}
+  extra_controller_mode: {<<: *setup, register: 3015, options: {0: none, 1: preheater, 2: heating, 3: cooling, 4: geo_exchanger}}
+  bypass_location: {<<: *setup, register: 3003, options: {0: supply, 1: extract}, exchanger: counterflow}
+  heater_actuator: {<<: *actuator, register: 13021, placeholders: {component: Heater}, feature: heater}
+  heat_exchanger_actuator: {<<: *actuator, register: 13022, placeholders: {component: Heat exchanger}}
+  cooler_actuator: {<<: *actuator, register: 13023, placeholders: {component: Cooler}, feature: cooler}
+  extra_controller_actuator: {<<: *actuator, register: 13024, placeholders: {component: Extra controller}, feature: *extra_controller}
+  change_over_actuator: {<<: *actuator, register: 13025, placeholders: {component: Change-over}, feature: change_over}
+  # The supply air temperature controller's output, in %, at which each stage starts and
+  # reaches full output. The cooler works the other way round.
+  heater_split_start: {<<: *satc_split, register: 2111, placeholders: {component: Heater, output: "0"}, feature: heater}
+  heater_split_end: {<<: *satc_split, register: 2112, placeholders: {component: Heater, output: "100"}, feature: heater}
+  heat_exchanger_split_start: {<<: *satc_split, register: 2131, placeholders: {component: Exchanger, output: "0"}}
+  heat_exchanger_split_end: {<<: *satc_split, register: 2132, placeholders: {component: Exchanger, output: "100"}}
+  cooler_split_start: {<<: *satc_split, register: 2301, placeholders: {component: Cooler, output: "0"}, feature: cooler}
+  cooler_split_end: {<<: *satc_split, register: 2302, placeholders: {component: Cooler, output: "100"}, feature: cooler}
+  # An analog output set to the temperature setpoint gives it as a voltage over this range.
+  analog_setpoint_signal: {<<: *setup, register: 13026, options: *actuator_options}
+  analog_setpoint_low: {<<: *setup_temperature, register: 13031, min: 12, max: 30}
+  analog_setpoint_high: {<<: *setup_temperature, register: 13032, min: 12, max: 40}
+  analog_setpoint_type: {<<: *setup, register: 13033, options: {0: supply_air, 1: extract_room_air}}
+  supply_pressure_sensor_low: {<<: *pressure_sensor, register: 12701, max: 500, placeholders: {fan: Supply, voltage: "0"}}
+  supply_pressure_sensor_high: {<<: *pressure_sensor, register: 12702, max: 2500, placeholders: {fan: Supply, voltage: "10"}}
+  extract_pressure_sensor_low: {<<: *pressure_sensor, register: 12801, max: 500, placeholders: {fan: Extract, voltage: "0"}}
+  extract_pressure_sensor_high: {<<: *pressure_sensor, register: 12802, max: 2500, placeholders: {fan: Extract, voltage: "10"}}
+  pressure_card_1_type: {<<: *setup, register: 23036, name: pressure_card_type, options: {0: none, 1: flow, 2: filter_clogging}, placeholders: {card: "1"}}
+  pressure_card_2_type: {<<: *setup, register: 23136, name: pressure_card_type, options: {0: none, 1: flow, 2: filter_clogging}, placeholders: {card: "2"}}
+  pressure_card_1_supply: {<<: *pressure_card, register: 23001, placeholders: {card: "1", air: supply}}
+  pressure_card_1_extract: {<<: *pressure_card, register: 23002, placeholders: {card: "1", air: extract}}
+  pressure_card_2_supply: {<<: *pressure_card, register: 23101, placeholders: {card: "2", air: supply}}
+  pressure_card_2_extract: {<<: *pressure_card, register: 23102, placeholders: {card: "2", air: extract}}
+  pressure_card_1_supply_correction: {<<: *pressure_card_correction, register: 23039, placeholders: {card: "1", air: supply}}
+  pressure_card_1_extract_correction: {<<: *pressure_card_correction, register: 23040, placeholders: {card: "1", air: extract}}
+  pressure_card_2_supply_correction: {<<: *pressure_card_correction, register: 23139, placeholders: {card: "2", air: supply}}
+  pressure_card_2_extract_correction: {<<: *pressure_card_correction, register: 23140, placeholders: {card: "2", air: extract}}
+  internal_humidity_sensor: {<<: *setup_flag, register: 11501}
+  internal_extract_air_sensor: {<<: *setup_flag, register: 11502}
+  internal_humidity_correction: {<<: *correction, register: 11503, unit: "%", min: -9, max: 9}
+  internal_extract_air_correction: {<<: *temperature_correction, register: 11504, min: -9.9, max: 9.9}
+  analog_input_1_function: {<<: *analog_input_function, register: 11001, placeholders: {number: "1"}}
+  analog_input_2_function: {<<: *analog_input_function, register: 11002, placeholders: {number: "2"}}
+  analog_input_3_function: {<<: *analog_input_function, register: 11003, placeholders: {number: "3"}}
+  analog_input_4_function: {<<: *analog_input_function, register: 11004, placeholders: {number: "4"}}
+  analog_input_5_function: {<<: *analog_input_function, register: 11005, placeholders: {number: "5"}}
+  analog_input_6_function: {<<: *analog_input_function, register: 11006, placeholders: {number: "6"}}
+  analog_input_7_function: {<<: *analog_input_function, register: 11007, placeholders: {number: "7"}}
+  analog_input_1_correction: {<<: *analog_input_correction, register: 11021, placeholders: {number: "1"}}
+  analog_input_2_correction: {<<: *analog_input_correction, register: 11022, placeholders: {number: "2"}}
+  analog_input_3_correction: {<<: *analog_input_correction, register: 11023, placeholders: {number: "3"}}
+  analog_input_4_correction: {<<: *analog_input_correction, register: 11024, placeholders: {number: "4"}}
+  analog_input_5_correction: {<<: *analog_input_correction, register: 11025, placeholders: {number: "5"}}
+  analog_input_6_correction: {<<: *analog_input_correction, register: 11026, placeholders: {number: "6"}}
+  analog_input_7_correction: {<<: *analog_input_correction, register: 11027, placeholders: {number: "7"}}
+  universal_input_1_mode: {<<: *universal_input_mode, register: 11101, placeholders: {number: "1"}}
+  universal_input_2_mode: {<<: *universal_input_mode, register: 11102, placeholders: {number: "2"}}
+  universal_input_3_mode: {<<: *universal_input_mode, register: 11103, placeholders: {number: "3"}}
+  universal_input_4_mode: {<<: *universal_input_mode, register: 11104, placeholders: {number: "4"}}
+  universal_input_5_mode: {<<: *universal_input_mode, register: 11105, placeholders: {number: "5"}}
+  universal_input_6_mode: {<<: *universal_input_mode, register: 11106, placeholders: {number: "6"}}
+  universal_analog_input_1_function: {<<: *universal_analog_input_function, register: 11201, placeholders: {number: "1"}}
+  universal_analog_input_2_function: {<<: *universal_analog_input_function, register: 11202, placeholders: {number: "2"}}
+  universal_analog_input_3_function: {<<: *universal_analog_input_function, register: 11203, placeholders: {number: "3"}}
+  universal_analog_input_4_function: {<<: *universal_analog_input_function, register: 11204, placeholders: {number: "4"}}
+  universal_analog_input_5_function: {<<: *universal_analog_input_function, register: 11205, placeholders: {number: "5"}}
+  universal_analog_input_6_function: {<<: *universal_analog_input_function, register: 11206, placeholders: {number: "6"}}
+  universal_analog_input_1_correction: {<<: *universal_analog_input_correction, register: 11221, unit_key: universal_analog_input_1_function, placeholders: {number: "1"}}
+  universal_analog_input_2_correction: {<<: *universal_analog_input_correction, register: 11222, unit_key: universal_analog_input_2_function, placeholders: {number: "2"}}
+  universal_analog_input_3_correction: {<<: *universal_analog_input_correction, register: 11223, unit_key: universal_analog_input_3_function, placeholders: {number: "3"}}
+  universal_analog_input_4_correction: {<<: *universal_analog_input_correction, register: 11224, unit_key: universal_analog_input_4_function, placeholders: {number: "4"}}
+  universal_analog_input_5_correction: {<<: *universal_analog_input_correction, register: 11225, unit_key: universal_analog_input_5_function, placeholders: {number: "5"}}
+  universal_analog_input_6_correction: {<<: *universal_analog_input_correction, register: 11226, unit_key: universal_analog_input_6_function, placeholders: {number: "6"}}
+  universal_digital_input_1_function: {<<: *universal_digital_input_function, register: 11301, placeholders: {number: "1"}}
+  universal_digital_input_2_function: {<<: *universal_digital_input_function, register: 11302, placeholders: {number: "2"}}
+  universal_digital_input_3_function: {<<: *universal_digital_input_function, register: 11303, placeholders: {number: "3"}}
+  universal_digital_input_4_function: {<<: *universal_digital_input_function, register: 11304, placeholders: {number: "4"}}
+  universal_digital_input_5_function: {<<: *universal_digital_input_function, register: 11305, placeholders: {number: "5"}}
+  universal_digital_input_6_function: {<<: *universal_digital_input_function, register: 11306, placeholders: {number: "6"}}
+  universal_digital_input_1_contact: {<<: *universal_digital_input_contact, register: 11321, placeholders: {number: "1"}}
+  universal_digital_input_2_contact: {<<: *universal_digital_input_contact, register: 11322, placeholders: {number: "2"}}
+  universal_digital_input_3_contact: {<<: *universal_digital_input_contact, register: 11323, placeholders: {number: "3"}}
+  universal_digital_input_4_contact: {<<: *universal_digital_input_contact, register: 11324, placeholders: {number: "4"}}
+  universal_digital_input_5_contact: {<<: *universal_digital_input_contact, register: 11325, placeholders: {number: "5"}}
+  universal_digital_input_6_contact: {<<: *universal_digital_input_contact, register: 11326, placeholders: {number: "6"}}
+  digital_input_1_function: {<<: *digital_input_function, register: 11401, placeholders: {number: "1"}}
+  digital_input_2_function: {<<: *digital_input_function, register: 11402, placeholders: {number: "2"}}
+  digital_input_1_contact: {<<: *digital_input_contact, register: 11421, placeholders: {number: "1"}}
+  digital_input_2_contact: {<<: *digital_input_contact, register: 11422, placeholders: {number: "2"}}
+  analog_output_1_function: {<<: *analog_output_function, register: 13001, placeholders: {number: "1"}}
+  analog_output_2_function: {<<: *analog_output_function, register: 13002, placeholders: {number: "2"}}
+  analog_output_3_function: {<<: *analog_output_function, register: 13003, placeholders: {number: "3"}}
+  analog_output_4_function: {<<: *analog_output_function, register: 13004, placeholders: {number: "4"}}
+  analog_output_5_function: {<<: *analog_output_function, register: 13005, placeholders: {number: "5"}}
+  digital_output_1_function: {<<: *digital_output_function, register: 13101, placeholders: {number: "1"}}
+  digital_output_2_function: {<<: *digital_output_function, register: 13102, placeholders: {number: "2"}}
+  digital_output_3_function: {<<: *digital_output_function, register: 13103, placeholders: {number: "3"}}
+  digital_output_4_function: {<<: *digital_output_function, register: 13104, placeholders: {number: "4"}}
+  # Changing these cuts Home Assistant off until the connection is reconfigured to match.
+  modbus_address: {<<: *setup, register: 17001, min: 1, max: 247}
+  modbus_baud_rate: {<<: *setup, register: 17002, options: {0: "1200", 1: "2400", 2: "4800", 3: "9600", 4: "14400", 5: "19200", 6: "28800", 7: "38400", 8: "57600", 9: "76800", 10: "115200"}}
+  modbus_parity: {<<: *setup, register: 17003, options: {0: none, 1: even, 2: odd}}
+  modbus_termination: {<<: *setup_flag, register: 9021}
+  startup_wizard: {<<: *setup_flag, register: 16101}
+  analog_output_1_manual: {<<: *manual_output, register: 13501, name: analog_output_manual, placeholders: {number: "1"}}
+  analog_output_2_manual: {<<: *manual_output, register: 13502, name: analog_output_manual, placeholders: {number: "2"}}
+  analog_output_3_manual: {<<: *manual_output, register: 13503, name: analog_output_manual, placeholders: {number: "3"}}
+  analog_output_4_manual: {<<: *manual_output, register: 13504, name: analog_output_manual, placeholders: {number: "4"}}
+  analog_output_5_manual: {<<: *manual_output, register: 13505, name: analog_output_manual, placeholders: {number: "5"}}
+  analog_output_1_manual_value: {<<: *manual_voltage, register: 13701, placeholders: {number: "1"}}
+  analog_output_2_manual_value: {<<: *manual_voltage, register: 13702, placeholders: {number: "2"}}
+  analog_output_3_manual_value: {<<: *manual_voltage, register: 13703, placeholders: {number: "3"}}
+  analog_output_4_manual_value: {<<: *manual_voltage, register: 13704, placeholders: {number: "4"}}
+  analog_output_5_manual_value: {<<: *manual_voltage, register: 13705, placeholders: {number: "5"}}
+  digital_output_1_manual: {<<: *manual_output, register: 13506, name: digital_output_manual, placeholders: {number: "1"}}
+  digital_output_2_manual: {<<: *manual_output, register: 13507, name: digital_output_manual, placeholders: {number: "2"}}
+  digital_output_3_manual: {<<: *manual_output, register: 13508, name: digital_output_manual, placeholders: {number: "3"}}
+  digital_output_4_manual: {<<: *manual_output, register: 13509, name: digital_output_manual, placeholders: {number: "4"}}
+  digital_output_1_manual_state: {<<: *manual_output, register: 13706, name: digital_output_manual_state, placeholders: {number: "1"}}
+  digital_output_2_manual_state: {<<: *manual_output, register: 13707, name: digital_output_manual_state, placeholders: {number: "2"}}
+  digital_output_3_manual_state: {<<: *manual_output, register: 13708, name: digital_output_manual_state, placeholders: {number: "3"}}
+  digital_output_4_manual_state: {<<: *manual_output, register: 13709, name: digital_output_manual_state, placeholders: {number: "4"}}
+  # The electric heater's TRIAC output.
+  triac_output_function: {<<: *setup, register: 13201, options: {0: inactive, 1: heating}, feature: heater}
+  triac_output_manual: {<<: *manual_output, register: 13510, feature: heater}
+  triac_output_manual_value: {<<: *setup, register: 13710, unit: "%", min: 0, max: 100, feature: heater}
+  supply_fan_manual: {<<: *manual_output, register: 13601}
+  extract_fan_manual: {<<: *manual_output, register: 13602}
+  supply_fan_manual_value: {<<: *setup, register: 13801, unit: "%", min: 0, max: 100}
+  extract_fan_manual_value: {<<: *setup, register: 13802, unit: "%", min: 0, max: 100}
+
+# Read only while the unit reports active alarms, to tell them on the alarm entities.
+# Type A alarms are the most serious, C the least. Keys are states of the alarms sensor.
+alarms:
+  supply_fan_control: {register: 15002, type: a}
+  extract_fan_control: {register: 15009, type: a}
+  frost_protection: {register: 15016, type: a, feature: [water_heater, change_over]}
+  defrosting: {register: 15023, type: a}
+  supply_fan_feedback: {register: 15030, type: a}
+  extract_fan_feedback: {register: 15037, type: a}
+  frost_protection_sensor: {register: 15058, type: a, feature: [water_heater, change_over]}
+  fire_alarm: {register: 15537, type: a}
+  low_supply_temperature: {register: 15177, type: a}
+  outdoor_air_sensor: {register: 15065, type: b}
+  supply_air_sensor: {register: 15072, type: b}
+  room_air_sensor: {register: 15079, type: b, feature: room_sensor}
+  extract_air_sensor: {register: 15086, type: b, feature: extract_sensor}
+  extra_controller_sensor: {register: 15093, type: b, feature: *extra_controller}
+  efficiency_sensor: {register: 15100, type: b, feature: exhaust_sensor}
+  overheat_sensor: {register: 15107, type: b, feature: heater}
+  emergency_thermostat: {register: 15114, type: b, feature: heater}
+  rotor_guard: {register: 15121, type: b, exchanger: rotary}
+  bypass_damper: {register: 15128, type: b, exchanger: counterflow}
+  secondary_air: {register: 15135, type: b, exchanger: counterflow}
+  extra_controller: {register: 15149, type: b, feature: *extra_controller}
+  bypass_damper_feedback: {register: 15184, type: b, exchanger: counterflow}
+  internal_humidity_sensor: {register: 15509, type: b}
+  internal_extract_air_sensor: {register: 15516, type: b}
+  filter: {register: 15142, type: c}
+  filter_warning: {register: 15544, type: c}
+  external_stop: {register: 15156, type: c}
+  heater_overheat: {register: 15530, type: c, feature: heater}
+  co2_sensor: {register: 15170, type: c, feature: co2_sensor}
+  humidity_sensor: {register: 15163, type: c, feature: rh_sensor}
+
+# Installed options pre-selected at setup when one of their registers reads non-zero, or
+# one of `values`. A temperature input without a sensor reads 0.
+detect:
+  heater: {registers: [12101, 12108]}  # frost protection or overheat sensor
+  water_heater: {registers: [12101]}
+  co2_sensor: {registers: [1002]}  # highest CO2 of all sensors
+  rh_sensor: {registers: [12161, 12162, 12163, 12164, 12165, 12166]}
+  room_sensor: {registers: [12104]}
+  extract_sensor: {registers: [12105]}
+  exhaust_sensor: {registers: [12107]}
+  vav_cav: {registers: [1274], input: false, values: [2, 3]}  # pressure or flow control

@@ -1,0 +1,1726 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "This ventilation unit is already configured.",
+      "entry_removed": "This ventilation unit was removed while reconfiguring.",
+      "unique_id_mismatch": "This address belongs to a different SAVE Connect module.",
+      "unload_failed": "Could not stop the existing connection to test the new settings. Restart Home Assistant and try again."
+    },
+    "error": {
+      "cannot_connect": "The ventilation unit did not answer. Check the address and the connection settings.",
+      "device_in_use": "This Modbus device is already used with different connection settings."
+    },
+    "step": {
+      "user": {
+        "title": "Connect to the ventilation unit",
+        "description": "Choose how Home Assistant reaches the unit.",
+        "menu_options": {
+          "http": "SAVE Connect 2 (web interface)",
+          "modbus_tcp": "Modbus TCP (SAVE Connect 1 or a Modbus gateway)",
+          "modbus_serial": "Modbus RTU (RS-485 adapter)"
+        }
+      },
+      "http": {
+        "title": "SAVE Connect 2",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the SAVE Connect 2 module."
+        }
+      },
+      "modbus_tcp": {
+        "title": "Modbus TCP",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Modbus address"
+        },
+        "data_description": {
+          "host": "IP address or hostname of SAVE Connect 1 or the Modbus TCP gateway.",
+          "port": "Modbus TCP port, usually 502.",
+          "unit_id": "Modbus slave address of the unit, set in Service > Communication > Modbus. The default is 1."
+        }
+      },
+      "modbus_serial": {
+        "title": "Modbus RTU",
+        "data": {
+          "device": "Serial port",
+          "baudrate": "Baud rate",
+          "parity": "Parity",
+          "unit_id": "Modbus address"
+        },
+        "data_description": {
+          "device": "The RS-485 adapter wired to A(+), B(-) and GND on the unit's connection board.",
+          "baudrate": "Set in Service > Communication > Modbus. The default is 115200.",
+          "parity": "Set in Service > Communication > Modbus. The default is none.",
+          "unit_id": "Modbus slave address of the unit. The default is 1."
+        }
+      },
+      "unit": {
+        "title": "Ventilation unit",
+        "description": "Describe the unit, so only entities for the installed hardware are added.",
+        "data": {
+          "exchanger": "Heat exchanger",
+          "extra_controller": "Extra controller",
+          "features": "Installed options"
+        },
+        "data_description": {
+          "exchanger": "Rotary for V*R models such as VTR 500 or VSR 300, counterflow for V*C models such as VTC 300 or VSC 100.",
+          "extra_controller": "The extra controller's mode, which the unit reports and is already chosen. A GEO exchanger is one of its modes.",
+          "features": "Options whose sensors or settings the unit reports are already ticked; tick the others you have. Week schedule and alarm history add many entities; leave them off unless you need them in Home Assistant."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure the ventilation unit",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "device": "Serial port",
+          "baudrate": "Baud rate",
+          "parity": "Parity",
+          "unit_id": "Modbus address",
+          "exchanger": "Heat exchanger",
+          "extra_controller": "Extra controller",
+          "features": "Installed options"
+        },
+        "data_description": {
+          "extra_controller": "The extra controller's mode. A GEO exchanger is one of its modes.",
+          "features": "Week schedule and alarm history add many entities; leave them off unless you need them in Home Assistant."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Device options",
+        "data": {
+          "installer": "Show installer settings",
+          "allow_writes": "Allow changing settings"
+        },
+        "data_description": {
+          "installer": "Add commissioning settings such as fan speed levels and the regulation mode. Wrong values can make the unit run poorly.",
+          "allow_writes": "Settings are saved in the unit's permanent memory, which wears out after about 200,000 writes. Live inputs such as CO2 and humidity from Home Assistant can always be sent: the unit keeps them only in working memory, which does not wear out, and forgets them when it restarts. Temporary user modes such as away or fireplace, and returning from them to auto or manual mode, are not saved either; switching between auto and manual mode is."
+        }
+      }
+    }
+  },
+  "selector": {
+    "exchanger": {
+      "options": {
+        "rotary": "Rotary (V*R)",
+        "counterflow": "Counterflow or plate (V*C)"
+      }
+    },
+    "extra_controller": {
+      "options": {
+        "none": "None",
+        "preheater": "Preheater",
+        "heating": "Heating",
+        "cooling": "Cooling",
+        "geo_exchanger": "GEO exchanger"
+      }
+    },
+    "features": {
+      "options": {
+        "heater": "Reheater",
+        "water_heater": "Water heating coil",
+        "cooler": "Cooler",
+        "change_over": "Change-over heating and cooling coil",
+        "co2_sensor": "CO2 sensors",
+        "rh_sensor": "External humidity sensors",
+        "room_sensor": "Room temperature sensor",
+        "extract_sensor": "Extract air temperature sensor (accessory)",
+        "exhaust_sensor": "Exhaust air temperature sensor (efficiency sensor)",
+        "vav_cav": "Pressure or flow control (VAV/CAV)",
+        "cooker_hood": "Cooker hood input",
+        "vacuum_cleaner": "Central vacuum cleaner input",
+        "pressure_guard": "Pressure guard input",
+        "configurable_inputs": "Configurable digital inputs",
+        "week_schedule": "Week schedule (32 entities)",
+        "alarm_history": "Alarm history (20 entities)"
+      }
+    },
+    "parity": {
+      "options": {
+        "none": "None",
+        "even": "Even",
+        "odd": "Odd"
+      }
+    }
+  },
+  "exceptions": {
+    "update_failed": {
+      "message": "Could not read the ventilation unit: {error}"
+    },
+    "write_failed": {
+      "message": "Could not change the setting: {error}"
+    },
+    "writes_disabled": {
+      "message": "Changing settings is turned off. Enable \"Allow changing settings\" in the device options."
+    },
+    "rewrite_out_of_range": {
+      "message": "The unit reports {value}, outside {min}–{max}, so it was not written back."
+    },
+    "rewrite_too_soon": {
+      "message": "This was last done on {last}. To avoid an accidental repeat, it can be done again from {next}."
+    },
+    "fan_stop_not_allowed": {
+      "message": "The unit does not allow stopping the fans. Enable \"Allow manual fan stop\" in the installer settings."
+    },
+    "device_in_use": {
+      "message": "The Modbus device is already in use with different settings: {error}"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "alarm_type_a": {
+        "name": "Type A alarm",
+        "state_attributes": {
+          "active_alarms": {
+            "name": "Active alarms"
+          }
+        }
+      },
+      "alarm_type_b": {
+        "name": "Type B alarm",
+        "state_attributes": {
+          "active_alarms": {
+            "name": "Active alarms"
+          }
+        }
+      },
+      "alarm_type_c": {
+        "name": "Type C alarm",
+        "state_attributes": {
+          "active_alarms": {
+            "name": "Active alarms"
+          }
+        }
+      },
+      "bypass_damper": {
+        "name": "Bypass damper"
+      },
+      "change_over_circulation_pump": {
+        "name": "Change-over circulation pump"
+      },
+      "change_over_feedback": {
+        "name": "Change-over feedback"
+      },
+      "configurable_input_1_active": {
+        "name": "Configurable input 1"
+      },
+      "configurable_input_2_active": {
+        "name": "Configurable input 2"
+      },
+      "configurable_input_3_active": {
+        "name": "Configurable input 3"
+      },
+      "cooker_hood_active": {
+        "name": "Cooker hood"
+      },
+      "cooler_digital_output": {
+        "name": "Cooler digital output"
+      },
+      "cooling_activation_output": {
+        "name": "Cooling activation output"
+      },
+      "cooling_active": {
+        "name": "Cooling"
+      },
+      "cooling_circulation_pump": {
+        "name": "Cooling circulation pump"
+      },
+      "cooling_recovery_active": {
+        "name": "Cooling recovery active"
+      },
+      "defrosting_active": {
+        "name": "Defrosting"
+      },
+      "digital_input": {
+        "name": "Digital input {number}"
+      },
+      "digital_output": {
+        "name": "Digital output {number}"
+      },
+      "eco_mode_active": {
+        "name": "ECO mode active"
+      },
+      "emergency_thermostat": {
+        "name": "Emergency thermostat"
+      },
+      "external_stop": {
+        "name": "External stop"
+      },
+      "extra_controller_alarm_input": {
+        "name": "Extra controller alarm input"
+      },
+      "extra_controller_circulation_pump": {
+        "name": "Extra controller circulation pump"
+      },
+      "extra_controller_digital_output": {
+        "name": "Extra controller digital output"
+      },
+      "fans_running": {
+        "name": "Fans"
+      },
+      "fire_alarm": {
+        "name": "Fire alarm"
+      },
+      "free_cooling_active": {
+        "name": "Free cooling active"
+      },
+      "heat_recovery_active": {
+        "name": "Heat recovery"
+      },
+      "heater_cool_down_active": {
+        "name": "Heater cool-down"
+      },
+      "heater_digital_output": {
+        "name": "Heater digital output"
+      },
+      "heating_active": {
+        "name": "Heating"
+      },
+      "heating_circulation_pump": {
+        "name": "Heating circulation pump"
+      },
+      "moisture_transfer_active": {
+        "name": "Moisture transfer active"
+      },
+      "outdoor_damper": {
+        "name": "Outdoor and exhaust air damper"
+      },
+      "pressure_guard_active": {
+        "name": "Pressure guard"
+      },
+      "rotor_guard": {
+        "name": "Rotor guard"
+      },
+      "secondary_air_active": {
+        "name": "Secondary air"
+      },
+      "universal_digital_input": {
+        "name": "Universal digital input {number}"
+      },
+      "vacuum_cleaner_active": {
+        "name": "Central vacuum cleaner"
+      }
+    },
+    "button": {
+      "clear_alarms": {
+        "name": "Clear alarms"
+      },
+      "filter_replaced": {
+        "name": "Filter replaced"
+      },
+      "set_clock": {
+        "name": "Set clock"
+      }
+    },
+    "climate": {
+      "unit": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "auto": "Auto",
+              "low": "Low",
+              "normal": "Normal",
+              "high": "High"
+            }
+          },
+          "preset_mode": {
+            "state": {
+              "auto": "Auto",
+              "manual": "Manual",
+              "crowded": "Crowded",
+              "refresh": "Refresh",
+              "fireplace": "Fireplace",
+              "away": "Away",
+              "holiday": "Holiday"
+            }
+          }
+        }
+      }
+    },
+    "fan": {
+      "ventilation": {
+        "name": "Ventilation"
+      }
+    },
+    "number": {
+      "analog_input_correction": {
+        "name": "Analog input {number} correction"
+      },
+      "analog_output_manual_value": {
+        "name": "Analog output {number} manual value"
+      },
+      "analog_setpoint_high": {
+        "name": "Analog setpoint high"
+      },
+      "analog_setpoint_low": {
+        "name": "Analog setpoint low"
+      },
+      "away_duration": {
+        "name": "Away duration"
+      },
+      "away_off_delay": {
+        "name": "Away off delay"
+      },
+      "cascade_i_time": {
+        "name": "Cascade control I-time"
+      },
+      "cascade_p_band": {
+        "name": "Cascade control P-band"
+      },
+      "cascade_supply_maximum": {
+        "name": "Cascade maximum supply temperature"
+      },
+      "cascade_supply_minimum": {
+        "name": "Cascade minimum supply temperature"
+      },
+      "change_over_pump_start": {
+        "name": "Change-over pump start temperature"
+      },
+      "change_over_pump_stop_delay": {
+        "name": "Change-over pump stop delay"
+      },
+      "co2_i_time": {
+        "name": "CO2 control I-time"
+      },
+      "co2_input": {
+        "name": "CO2 from Home Assistant"
+      },
+      "co2_p_band": {
+        "name": "CO2 control P-band"
+      },
+      "co2_setpoint": {
+        "name": "CO2 setpoint"
+      },
+      "configurable_input_off_delay": {
+        "name": "Configurable input {number} off delay"
+      },
+      "cooler_outdoor_interlock": {
+        "name": "Cooling outdoor temperature limit"
+      },
+      "cooling_pump_stop_delay": {
+        "name": "Cooling pump stop delay"
+      },
+      "cooling_recovery_limit": {
+        "name": "Cooling recovery limit"
+      },
+      "crowded_duration": {
+        "name": "Crowded duration"
+      },
+      "crowded_off_delay": {
+        "name": "Crowded off delay"
+      },
+      "crowded_temperature_offset": {
+        "name": "Crowded temperature reduction"
+      },
+      "eco_offset": {
+        "name": "ECO temperature reduction"
+      },
+      "external_extract_fan_value": {
+        "name": "External extract fan speed"
+      },
+      "external_supply_fan_value": {
+        "name": "External supply fan speed"
+      },
+      "extra_controller_i_time": {
+        "name": "Extra controller I-time"
+      },
+      "extra_controller_p_band": {
+        "name": "Extra controller P-band"
+      },
+      "extra_controller_pump_start": {
+        "name": "Extra controller pump start temperature"
+      },
+      "extra_controller_pump_stop_delay": {
+        "name": "Extra controller pump stop delay"
+      },
+      "extra_controller_setpoint": {
+        "name": "Extra controller setpoint"
+      },
+      "extract_fan_high": {
+        "name": "Extract fan high speed"
+      },
+      "extract_fan_high_flow": {
+        "name": "Extract fan high airflow"
+      },
+      "extract_fan_high_pressure": {
+        "name": "Extract fan high pressure"
+      },
+      "extract_fan_high_rpm": {
+        "name": "Extract fan high RPM"
+      },
+      "extract_fan_k_factor": {
+        "name": "Extract fan K-factor"
+      },
+      "extract_fan_low": {
+        "name": "Extract fan low speed"
+      },
+      "extract_fan_low_flow": {
+        "name": "Extract fan low airflow"
+      },
+      "extract_fan_low_pressure": {
+        "name": "Extract fan low pressure"
+      },
+      "extract_fan_low_rpm": {
+        "name": "Extract fan low RPM"
+      },
+      "extract_fan_manual_value": {
+        "name": "Extract fan manual speed"
+      },
+      "extract_fan_maximum": {
+        "name": "Extract fan maximum speed"
+      },
+      "extract_fan_maximum_flow": {
+        "name": "Extract fan maximum airflow"
+      },
+      "extract_fan_maximum_pressure": {
+        "name": "Extract fan maximum pressure"
+      },
+      "extract_fan_maximum_rpm": {
+        "name": "Extract fan maximum RPM"
+      },
+      "extract_fan_minimum": {
+        "name": "Extract fan minimum speed"
+      },
+      "extract_fan_minimum_flow": {
+        "name": "Extract fan minimum airflow"
+      },
+      "extract_fan_minimum_pressure": {
+        "name": "Extract fan minimum pressure"
+      },
+      "extract_fan_minimum_rpm": {
+        "name": "Extract fan minimum RPM"
+      },
+      "extract_fan_normal": {
+        "name": "Extract fan normal speed"
+      },
+      "extract_fan_normal_flow": {
+        "name": "Extract fan normal airflow"
+      },
+      "extract_fan_normal_pressure": {
+        "name": "Extract fan normal pressure"
+      },
+      "extract_fan_normal_rpm": {
+        "name": "Extract fan normal RPM"
+      },
+      "extract_flow_alarm": {
+        "name": "Extract airflow alarm limit"
+      },
+      "extract_pressure_alarm": {
+        "name": "Extract pressure alarm limit"
+      },
+      "fan_i_time": {
+        "name": "Fan control I-time"
+      },
+      "fan_p_band": {
+        "name": "Fan control P-band"
+      },
+      "filter_period": {
+        "name": "Filter replacement interval"
+      },
+      "fireplace_duration": {
+        "name": "Fireplace duration"
+      },
+      "fireplace_off_delay": {
+        "name": "Fireplace off delay"
+      },
+      "free_cooling_outdoor_high_limit": {
+        "name": "Free cooling outdoor high limit"
+      },
+      "free_cooling_outdoor_low_limit": {
+        "name": "Free cooling outdoor low limit"
+      },
+      "free_cooling_room_cancel": {
+        "name": "Free cooling room cancel temperature"
+      },
+      "geo_cooler_activation": {
+        "name": "GEO cooling activation temperature"
+      },
+      "geo_cooler_setpoint": {
+        "name": "GEO cooling setpoint"
+      },
+      "geo_heater_activation": {
+        "name": "GEO heating activation temperature"
+      },
+      "geo_heater_setpoint": {
+        "name": "GEO heating setpoint"
+      },
+      "heating_pump_start": {
+        "name": "Heating pump start temperature"
+      },
+      "heating_pump_stop_delay": {
+        "name": "Heating pump stop delay"
+      },
+      "holiday_duration": {
+        "name": "Holiday duration"
+      },
+      "holiday_off_delay": {
+        "name": "Holiday off delay"
+      },
+      "humidity_i_time": {
+        "name": "Humidity control I-time"
+      },
+      "humidity_input": {
+        "name": "Humidity from Home Assistant"
+      },
+      "humidity_p_band": {
+        "name": "Humidity control P-band"
+      },
+      "humidity_setpoint_summer": {
+        "name": "Summer humidity setpoint"
+      },
+      "humidity_setpoint_winter": {
+        "name": "Winter humidity setpoint"
+      },
+      "internal_extract_air_correction": {
+        "name": "Built-in extract air sensor correction"
+      },
+      "internal_humidity_correction": {
+        "name": "Built-in humidity sensor correction"
+      },
+      "modbus_address": {
+        "name": "Modbus address"
+      },
+      "moisture_transfer_i_time": {
+        "name": "Moisture transfer I-time"
+      },
+      "moisture_transfer_p_band": {
+        "name": "Moisture transfer P-band"
+      },
+      "moisture_transfer_setpoint": {
+        "name": "Moisture transfer setpoint"
+      },
+      "outdoor_compensation_summer": {
+        "name": "Summer outdoor compensation"
+      },
+      "outdoor_compensation_summer_start": {
+        "name": "Summer compensation start temperature"
+      },
+      "outdoor_compensation_summer_stop": {
+        "name": "Summer compensation stop temperature"
+      },
+      "outdoor_compensation_winter": {
+        "name": "Winter outdoor compensation"
+      },
+      "outdoor_compensation_winter_start": {
+        "name": "Winter compensation start temperature"
+      },
+      "outdoor_compensation_winter_stop": {
+        "name": "Winter compensation stop temperature"
+      },
+      "pressure_card_correction": {
+        "name": "Pressure card {card} {air} air correction"
+      },
+      "pressure_sensor_range": {
+        "name": "{fan} pressure sensor at {voltage} V"
+      },
+      "refresh_duration": {
+        "name": "Refresh duration"
+      },
+      "refresh_off_delay": {
+        "name": "Refresh off delay"
+      },
+      "satc_split": {
+        "name": "SATC split: {component} output {output}%"
+      },
+      "schedule_active_offset": {
+        "name": "Scheduled temperature reduction"
+      },
+      "schedule_inactive_offset": {
+        "name": "Unscheduled temperature reduction"
+      },
+      "supply_fan_high": {
+        "name": "Supply fan high speed"
+      },
+      "supply_fan_high_flow": {
+        "name": "Supply fan high airflow"
+      },
+      "supply_fan_high_pressure": {
+        "name": "Supply fan high pressure"
+      },
+      "supply_fan_high_rpm": {
+        "name": "Supply fan high RPM"
+      },
+      "supply_fan_k_factor": {
+        "name": "Supply fan K-factor"
+      },
+      "supply_fan_low": {
+        "name": "Supply fan low speed"
+      },
+      "supply_fan_low_flow": {
+        "name": "Supply fan low airflow"
+      },
+      "supply_fan_low_pressure": {
+        "name": "Supply fan low pressure"
+      },
+      "supply_fan_low_rpm": {
+        "name": "Supply fan low RPM"
+      },
+      "supply_fan_manual_value": {
+        "name": "Supply fan manual speed"
+      },
+      "supply_fan_maximum": {
+        "name": "Supply fan maximum speed"
+      },
+      "supply_fan_maximum_flow": {
+        "name": "Supply fan maximum airflow"
+      },
+      "supply_fan_maximum_pressure": {
+        "name": "Supply fan maximum pressure"
+      },
+      "supply_fan_maximum_rpm": {
+        "name": "Supply fan maximum RPM"
+      },
+      "supply_fan_minimum": {
+        "name": "Supply fan minimum speed"
+      },
+      "supply_fan_minimum_flow": {
+        "name": "Supply fan minimum airflow"
+      },
+      "supply_fan_minimum_pressure": {
+        "name": "Supply fan minimum pressure"
+      },
+      "supply_fan_minimum_rpm": {
+        "name": "Supply fan minimum RPM"
+      },
+      "supply_fan_normal": {
+        "name": "Supply fan normal speed"
+      },
+      "supply_fan_normal_flow": {
+        "name": "Supply fan normal airflow"
+      },
+      "supply_fan_normal_pressure": {
+        "name": "Supply fan normal pressure"
+      },
+      "supply_fan_normal_rpm": {
+        "name": "Supply fan normal RPM"
+      },
+      "supply_flow_alarm": {
+        "name": "Supply airflow alarm limit"
+      },
+      "supply_pressure_alarm": {
+        "name": "Supply pressure alarm limit"
+      },
+      "supply_temperature_i_time": {
+        "name": "Supply air temperature control I-time"
+      },
+      "supply_temperature_p_band": {
+        "name": "Supply air temperature control P-band"
+      },
+      "triac_output_manual_value": {
+        "name": "TRIAC output manual value"
+      },
+      "universal_analog_input_correction": {
+        "name": "Universal analog input {number} correction"
+      }
+    },
+    "select": {
+      "actuator_signal": {
+        "name": "{component} actuator signal",
+        "state": {
+          "v0_10": "0–10 V",
+          "v2_10": "2–10 V",
+          "v10_0": "10–0 V",
+          "v10_2": "10–2 V"
+        }
+      },
+      "airflow_unit": {
+        "name": "Airflow unit",
+        "state": {
+          "liters_per_second": "l/s",
+          "cubic_meters_per_hour": "m³/h",
+          "cubic_feet_per_minute": "cfm"
+        }
+      },
+      "analog_input_function": {
+        "name": "Analog input {number} function",
+        "state": {
+          "inactive": "Inactive",
+          "outdoor_air": "Outdoor air temperature",
+          "supply_air": "Supply air temperature",
+          "overheat": "Overheat temperature",
+          "frost_protection": "Frost protection temperature",
+          "room_air": "Room air temperature",
+          "extract_air": "Extract air temperature",
+          "extra_controller": "Extra controller temperature",
+          "efficiency": "Efficiency temperature"
+        }
+      },
+      "analog_output_function": {
+        "name": "Analog output {number} function",
+        "state": {
+          "inactive": "Inactive",
+          "heating": "Heating (Y1)",
+          "heat_exchanger": "Heat exchanger (Y2)",
+          "cooling": "Cooling (Y3)",
+          "extra_controller": "Extra controller (Y4)",
+          "change_over": "Change-over (Y1/Y3)",
+          "temperature_setpoint": "Temperature setpoint"
+        }
+      },
+      "analog_setpoint_signal": {
+        "name": "Analog setpoint output signal",
+        "state": {
+          "v0_10": "0–10 V",
+          "v2_10": "2–10 V",
+          "v10_0": "10–0 V",
+          "v10_2": "10–2 V"
+        }
+      },
+      "analog_setpoint_type": {
+        "name": "Analog setpoint type",
+        "state": {
+          "supply_air": "Supply air",
+          "extract_room_air": "Extract or room air"
+        }
+      },
+      "away_extract_level": {
+        "name": "Away extract fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal"
+        }
+      },
+      "away_supply_level": {
+        "name": "Away supply fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal"
+        }
+      },
+      "bypass_location": {
+        "name": "Bypass location",
+        "state": {
+          "supply": "Supply air",
+          "extract": "Extract air"
+        }
+      },
+      "configurable_input_1_extract_level": {
+        "name": "Configurable input 1 extract fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "configurable_input_1_supply_level": {
+        "name": "Configurable input 1 supply fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "configurable_input_2_extract_level": {
+        "name": "Configurable input 2 extract fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "configurable_input_2_supply_level": {
+        "name": "Configurable input 2 supply fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "configurable_input_3_extract_level": {
+        "name": "Configurable input 3 extract fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "configurable_input_3_supply_level": {
+        "name": "Configurable input 3 supply fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "cooker_hood_extract_level": {
+        "name": "Cooker hood extract fan level",
+        "state": {
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "cooker_hood_supply_level": {
+        "name": "Cooker hood supply fan level",
+        "state": {
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "cooler_type": {
+        "name": "Cooler type",
+        "state": {
+          "none": "None",
+          "water": "Water",
+          "change_over": "Change-over"
+        }
+      },
+      "crowded_extract_level": {
+        "name": "Crowded extract fan level",
+        "state": {
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "crowded_supply_level": {
+        "name": "Crowded supply fan level",
+        "state": {
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "defrosting_mode": {
+        "name": "Defrosting mode",
+        "state": {
+          "soft": "Soft",
+          "normal": "Normal",
+          "hard": "Hard"
+        }
+      },
+      "demand_control_max_level": {
+        "name": "Demand control maximum fan level",
+        "state": {
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "demand_control_min_level": {
+        "name": "Demand control minimum fan level",
+        "state": {
+          "low": "Low",
+          "normal": "Normal"
+        }
+      },
+      "digital_input_contact": {
+        "name": "Digital input {number} contact",
+        "state": {
+          "normally_open": "Normally open",
+          "normally_closed": "Normally closed"
+        }
+      },
+      "digital_input_function": {
+        "name": "Digital input {number} function",
+        "state": {
+          "inactive": "Inactive",
+          "away": "Away",
+          "bypass_damper": "Bypass damper",
+          "vacuum_cleaner": "Vacuum cleaner",
+          "cooker_hood": "Cooker hood",
+          "crowded": "Crowded",
+          "emergency_thermostat": "Emergency thermostat",
+          "external_stop": "External stop",
+          "extra_controller_alarm": "Extra controller alarm",
+          "fireplace": "Fireplace",
+          "holiday": "Holiday",
+          "refresh": "Refresh",
+          "rotor_guard": "Rotor guard",
+          "change_over_feedback": "Change-over feedback",
+          "fire_alarm": "Fire alarm",
+          "configurable_input_1": "Configurable input 1",
+          "configurable_input_2": "Configurable input 2",
+          "configurable_input_3": "Configurable input 3",
+          "pressure_guard": "Pressure guard"
+        }
+      },
+      "digital_output_function": {
+        "name": "Digital output {number} function",
+        "state": {
+          "inactive": "Inactive",
+          "heating_step": "Heating step controller (Y1)",
+          "heat_exchanger_step": "Heat exchanger step controller (Y2)",
+          "cooling_step": "Cooling step controller (Y3)",
+          "extra_controller_step": "Extra controller step controller (Y4)",
+          "sum_alarm": "Sum alarm",
+          "outdoor_exhaust_damper": "Outdoor and exhaust air damper",
+          "secondary_air": "Secondary air",
+          "activate_cooling": "Activate cooling",
+          "external_fan_interlock": "External fan interlock",
+          "heating_pump": "Heating circulation pump",
+          "cooling_pump": "Cooling circulation pump",
+          "change_over_pump": "Change-over circulation pump",
+          "extra_controller_pump": "Extra controller circulation pump",
+          "unit_ok": "Unit status OK",
+          "schedule_unscheduled": "Week schedule, unscheduled",
+          "schedule_scheduled": "Week schedule, scheduled"
+        }
+      },
+      "extra_controller_mode": {
+        "name": "Extra controller mode",
+        "state": {
+          "none": "None",
+          "preheater": "Preheater",
+          "heating": "Heating",
+          "cooling": "Cooling",
+          "geo_exchanger": "GEO exchanger"
+        }
+      },
+      "fan_regulation_type": {
+        "name": "Fan regulation",
+        "state": {
+          "manual_percentage": "Manual, %",
+          "manual_rpm": "Manual, RPM",
+          "pressure": "Pressure (VAV)",
+          "flow": "Flow (CAV)",
+          "external": "External"
+        }
+      },
+      "filter_kit": {
+        "name": "Filter kit",
+        "state_attributes": {
+          "item_number": {
+            "name": "Item number"
+          },
+          "supply_filter": {
+            "name": "Supply air filter"
+          },
+          "extract_filter": {
+            "name": "Extract air filter"
+          }
+        }
+      },
+      "fireplace_extract_level": {
+        "name": "Fireplace extract fan level",
+        "state": {
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal"
+        }
+      },
+      "fireplace_supply_level": {
+        "name": "Fireplace supply fan level",
+        "state": {
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "free_cooling_extract_level": {
+        "name": "Free cooling extract fan level",
+        "state": {
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "free_cooling_supply_level": {
+        "name": "Free cooling supply fan level",
+        "state": {
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "heat_exchanger_type": {
+        "name": "Heat exchanger type",
+        "state": {
+          "rotating": "Rotating",
+          "plate": "Plate"
+        }
+      },
+      "heater_type": {
+        "name": "Heater type",
+        "state": {
+          "none": "None",
+          "electrical": "Electrical",
+          "water": "Water",
+          "change_over": "Change-over"
+        }
+      },
+      "holiday_extract_level": {
+        "name": "Holiday extract fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal"
+        }
+      },
+      "holiday_supply_level": {
+        "name": "Holiday supply fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal"
+        }
+      },
+      "hour_format": {
+        "name": "Clock format",
+        "state": {
+          "h24": "24-hour",
+          "h12": "12-hour"
+        }
+      },
+      "modbus_baud_rate": {
+        "name": "Modbus baud rate",
+        "state": {
+          "1200": "1200",
+          "2400": "2400",
+          "4800": "4800",
+          "9600": "9600",
+          "14400": "14400",
+          "19200": "19200",
+          "28800": "28800",
+          "38400": "38400",
+          "57600": "57600",
+          "76800": "76800",
+          "115200": "115200"
+        }
+      },
+      "modbus_parity": {
+        "name": "Modbus parity",
+        "state": {
+          "none": "None",
+          "even": "Even",
+          "odd": "Odd"
+        }
+      },
+      "outdoor_compensation_type": {
+        "name": "Outdoor compensation",
+        "state": {
+          "supply_fan": "Supply fan only",
+          "both_fans": "Both fans"
+        }
+      },
+      "preheater_setpoint_type": {
+        "name": "Preheater setpoint type",
+        "state": {
+          "auto": "Automatic",
+          "manual": "Manual"
+        }
+      },
+      "pressure_card_type": {
+        "name": "Pressure card {card} type",
+        "state": {
+          "none": "None",
+          "flow": "Flow",
+          "filter_clogging": "Filter clogging"
+        }
+      },
+      "pressure_guard_extract_level": {
+        "name": "Pressure guard extract fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "pressure_guard_supply_level": {
+        "name": "Pressure guard supply fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "refresh_extract_level": {
+        "name": "Refresh extract fan level",
+        "state": {
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "refresh_supply_level": {
+        "name": "Refresh supply fan level",
+        "state": {
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "schedule_active_level": {
+        "name": "Scheduled fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum",
+          "demand": "Demand"
+        }
+      },
+      "schedule_inactive_level": {
+        "name": "Unscheduled fan level",
+        "state": {
+          "off": "Off",
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum",
+          "demand": "Demand"
+        }
+      },
+      "temperature_control_mode": {
+        "name": "Temperature control mode",
+        "state": {
+          "supply_air": "Supply air",
+          "room_air": "Room air",
+          "extract_air": "Extract air"
+        }
+      },
+      "temperature_unit": {
+        "name": "Temperature unit",
+        "state": {
+          "celsius": "°C",
+          "fahrenheit": "°F"
+        }
+      },
+      "triac_output_function": {
+        "name": "TRIAC output function",
+        "state": {
+          "inactive": "Inactive",
+          "heating": "Heating (Y1)"
+        }
+      },
+      "unit_country": {
+        "name": "Country",
+        "state": {
+          "czech_republic": "Czech Republic",
+          "germany": "Germany",
+          "denmark": "Denmark",
+          "estonia": "Estonia",
+          "finland": "Finland",
+          "france": "France",
+          "croatia": "Croatia",
+          "hungary": "Hungary",
+          "lithuania": "Lithuania",
+          "latvia": "Latvia",
+          "netherlands": "Netherlands",
+          "norway": "Norway",
+          "poland": "Poland",
+          "romania": "Romania",
+          "russia": "Russia",
+          "sweden": "Sweden",
+          "slovenia": "Slovenia",
+          "slovakia": "Slovakia",
+          "turkey": "Turkey",
+          "united_kingdom": "United Kingdom",
+          "italy": "Italy",
+          "spain": "Spain",
+          "portugal": "Portugal",
+          "greece": "Greece",
+          "belgium": "Belgium"
+        }
+      },
+      "universal_analog_input_function": {
+        "name": "Universal input {number} analog function",
+        "state": {
+          "inactive": "Inactive",
+          "humidity": "Humidity sensor",
+          "co2": "CO2 sensor",
+          "supply_fan_control": "Supply air fan control",
+          "extract_fan_control": "Extract air fan control",
+          "bypass_damper_feedback": "Bypass damper feedback"
+        }
+      },
+      "universal_digital_input_contact": {
+        "name": "Universal input {number} contact",
+        "state": {
+          "normally_open": "Normally open",
+          "normally_closed": "Normally closed"
+        }
+      },
+      "universal_digital_input_function": {
+        "name": "Universal input {number} digital function",
+        "state": {
+          "inactive": "Inactive",
+          "away": "Away",
+          "bypass_damper": "Bypass damper",
+          "vacuum_cleaner": "Vacuum cleaner",
+          "cooker_hood": "Cooker hood",
+          "crowded": "Crowded",
+          "emergency_thermostat": "Emergency thermostat",
+          "external_stop": "External stop",
+          "extra_controller_alarm": "Extra controller alarm",
+          "fireplace": "Fireplace",
+          "holiday": "Holiday",
+          "refresh": "Refresh",
+          "rotor_guard": "Rotor guard",
+          "change_over_feedback": "Change-over feedback",
+          "fire_alarm": "Fire alarm",
+          "configurable_input_1": "Configurable input 1",
+          "configurable_input_2": "Configurable input 2",
+          "configurable_input_3": "Configurable input 3",
+          "pressure_guard": "Pressure guard"
+        }
+      },
+      "universal_input_mode": {
+        "name": "Universal input {number} mode",
+        "state": {
+          "not_set": "Not set",
+          "analog": "Analog",
+          "digital": "Digital"
+        }
+      },
+      "user_mode_fallback": {
+        "name": "Mode after timed modes",
+        "state": {
+          "auto": "Auto",
+          "manual": "Manual"
+        }
+      },
+      "vacuum_cleaner_extract_level": {
+        "name": "Vacuum cleaner extract fan level",
+        "state": {
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      },
+      "vacuum_cleaner_supply_level": {
+        "name": "Vacuum cleaner supply fan level",
+        "state": {
+          "minimum": "Minimum",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "maximum": "Maximum"
+        }
+      }
+    },
+    "sensor": {
+      "accessory_extract_air_temperature": {
+        "name": "Extract air temperature (accessory)"
+      },
+      "alarm_log": {
+        "name": "Alarm history {slot}",
+        "state": {
+          "frost_protection": "Frost protection",
+          "frost_protection_sensor": "Frost protection sensor",
+          "defrosting": "Defrosting",
+          "supply_fan_feedback": "Supply fan feedback",
+          "extract_fan_feedback": "Extract fan feedback",
+          "supply_fan_control": "Supply fan control",
+          "extract_fan_control": "Extract fan control",
+          "emergency_thermostat": "Emergency thermostat",
+          "bypass_damper": "Bypass damper",
+          "rotor_guard": "Rotor guard",
+          "secondary_air": "Secondary air",
+          "outdoor_air_sensor": "Outdoor air sensor",
+          "overheat_sensor": "Overheat sensor",
+          "supply_air_sensor": "Supply air sensor",
+          "room_air_sensor": "Room air sensor",
+          "extract_air_sensor": "Accessory extract air sensor",
+          "extra_controller_sensor": "Extra controller sensor",
+          "efficiency_sensor": "Exhaust air sensor",
+          "internal_humidity_sensor": "Internal humidity sensor",
+          "internal_extract_air_sensor": "Extract air sensor",
+          "filter": "Filter",
+          "extra_controller": "Extra controller",
+          "external_stop": "External stop",
+          "manual_fan_stop": "Manual fan stop",
+          "heater_overheat": "Heater overheat",
+          "low_supply_temperature": "Low supply air temperature",
+          "co2_sensor": "External CO2 sensor",
+          "humidity_sensor": "External humidity sensor",
+          "manual_output_mode": "Manual output mode",
+          "fire_alarm": "Fire alarm",
+          "filter_warning": "Filter warning",
+          "bypass_damper_feedback": "Bypass damper feedback",
+          "rotor_motor_feedback": "Rotor motor feedback"
+        },
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "inactive": "Inactive",
+              "active": "Active",
+              "pending": "Pending",
+              "acknowledged": "Acknowledged"
+            }
+          },
+          "occurred": {
+            "name": "Occurred"
+          }
+        }
+      },
+      "alarms": {
+        "name": "Alarms",
+        "state": {
+          "none": "No alarms",
+          "supply_fan_control": "Supply air fan control",
+          "extract_fan_control": "Extract air fan control",
+          "frost_protection": "Frost protection",
+          "defrosting": "Defrosting",
+          "supply_fan_feedback": "Supply air fan feedback",
+          "extract_fan_feedback": "Extract air fan feedback",
+          "frost_protection_sensor": "Frost protection temperature sensor",
+          "fire_alarm": "Fire alarm",
+          "low_supply_temperature": "Low supply air temperature",
+          "outdoor_air_sensor": "Outdoor air temperature sensor",
+          "supply_air_sensor": "Supply air temperature sensor",
+          "room_air_sensor": "Room air temperature sensor",
+          "extract_air_sensor": "Accessory extract air temperature sensor",
+          "extra_controller_sensor": "Extra controller temperature sensor",
+          "efficiency_sensor": "Exhaust air temperature sensor",
+          "overheat_sensor": "Overheat temperature sensor",
+          "emergency_thermostat": "Emergency thermostat",
+          "rotor_guard": "Rotor guard",
+          "bypass_damper": "Bypass damper",
+          "secondary_air": "Secondary air damper",
+          "extra_controller": "Extra controller",
+          "bypass_damper_feedback": "Bypass damper feedback",
+          "internal_humidity_sensor": "Internal humidity sensor",
+          "internal_extract_air_sensor": "Extract air temperature sensor",
+          "filter": "Filter",
+          "filter_warning": "Filter warning",
+          "external_stop": "External stop",
+          "heater_overheat": "Heater overheat",
+          "co2_sensor": "External CO2 sensor",
+          "humidity_sensor": "External humidity sensor",
+          "other": "Other alarm"
+        },
+        "state_attributes": {
+          "active_alarms": {
+            "name": "Active alarms"
+          },
+          "count": {
+            "name": "Count"
+          }
+        }
+      },
+      "analog_output": {
+        "name": "Analog output {number}"
+      },
+      "auto_mode_source": {
+        "name": "Auto mode source",
+        "state": {
+          "external": "External",
+          "demand_control": "Demand control",
+          "week_schedule": "Week schedule",
+          "configuration_fault": "Configuration fault"
+        }
+      },
+      "change_over_output": {
+        "name": "Change-over"
+      },
+      "clock_offset": {
+        "name": "Clock offset"
+      },
+      "cooler_demand": {
+        "name": "Cooler"
+      },
+      "cooler_output": {
+        "name": "Cooler output"
+      },
+      "defrosting_state": {
+        "name": "Defrosting state",
+        "state": {
+          "normal": "Normal",
+          "bypass": "Bypass",
+          "stop": "Stop",
+          "secondary_air": "Secondary air",
+          "error": "Error"
+        }
+      },
+      "demand_control_season": {
+        "name": "Demand control season",
+        "state": {
+          "summer": "Summer",
+          "winter": "Winter",
+          "identifying": "Identifying"
+        }
+      },
+      "exhaust_air_temperature": {
+        "name": "Exhaust air temperature"
+      },
+      "extra_controller_output": {
+        "name": "Extra controller"
+      },
+      "extra_controller_temperature": {
+        "name": "Extra controller temperature"
+      },
+      "extract_air_flow": {
+        "name": "Extract airflow"
+      },
+      "extract_air_humidity": {
+        "name": "Extract air humidity"
+      },
+      "extract_air_pressure": {
+        "name": "Extract air pressure"
+      },
+      "extract_air_temperature": {
+        "name": "Extract air temperature"
+      },
+      "extract_fan_rpm": {
+        "name": "Extract fan RPM"
+      },
+      "extract_fan_speed": {
+        "name": "Extract fan speed"
+      },
+      "fan_operating_time": {
+        "name": "{fan} fan time at {range}%"
+      },
+      "filter_remaining_time": {
+        "name": "Filter time left"
+      },
+      "filter_replaced": {
+        "name": "Filter replaced"
+      },
+      "free_cooling_state": {
+        "name": "Free cooling state",
+        "state": {
+          "disabled": "Disabled",
+          "enabled": "Enabled",
+          "daytime": "Daytime",
+          "unreliable_temperatures": "Unreliable temperatures"
+        }
+      },
+      "frost_protection_temperature": {
+        "name": "Frost protection temperature"
+      },
+      "geo_exchanger_mode": {
+        "name": "GEO exchanger mode",
+        "state": {
+          "none": "None",
+          "summer": "Summer",
+          "winter": "Winter"
+        }
+      },
+      "heat_demand": {
+        "name": "Heat demand"
+      },
+      "heat_exchanger_output": {
+        "name": "Heat exchanger output"
+      },
+      "heat_recovery_demand": {
+        "name": "Heat recovery"
+      },
+      "heat_recovery_efficiency_exhaust": {
+        "name": "Heat recovery efficiency (exhaust air)"
+      },
+      "heat_recovery_efficiency_supply": {
+        "name": "Heat recovery efficiency (supply air)"
+      },
+      "heater_demand": {
+        "name": "Heater"
+      },
+      "heater_output": {
+        "name": "Heater output"
+      },
+      "highest_co2": {
+        "name": "Highest CO2"
+      },
+      "highest_humidity": {
+        "name": "Highest humidity"
+      },
+      "indoor_air_quality": {
+        "name": "Indoor air quality",
+        "state": {
+          "perfect": "Perfect",
+          "good": "Good",
+          "improving": "Improving"
+        }
+      },
+      "memory_wear": {
+        "name": "Memory wear"
+      },
+      "memory_writes": {
+        "name": "Memory writes"
+      },
+      "outdoor_air_temperature": {
+        "name": "Outdoor air temperature"
+      },
+      "overheat_temperature": {
+        "name": "Overheat temperature"
+      },
+      "preheater_activation": {
+        "name": "Preheater activation temperature"
+      },
+      "pressure_card_pressure": {
+        "name": "Pressure card {card} {air} air pressure"
+      },
+      "room_air_temperature": {
+        "name": "Room air temperature"
+      },
+      "started": {
+        "name": "Started"
+      },
+      "supply_air_flow": {
+        "name": "Supply airflow"
+      },
+      "supply_air_pressure": {
+        "name": "Supply air pressure"
+      },
+      "supply_air_temperature": {
+        "name": "Supply air temperature"
+      },
+      "supply_fan_rpm": {
+        "name": "Supply fan RPM"
+      },
+      "supply_fan_speed": {
+        "name": "Supply fan speed"
+      },
+      "universal_analog_input": {
+        "name": "Universal analog input {number}"
+      },
+      "uptime": {
+        "name": "Uptime"
+      },
+      "user_mode": {
+        "name": "User mode",
+        "state": {
+          "auto": "Auto",
+          "manual": "Manual",
+          "crowded": "Crowded",
+          "refresh": "Refresh",
+          "fireplace": "Fireplace",
+          "away": "Away",
+          "holiday": "Holiday",
+          "cooker_hood": "Cooker hood",
+          "vacuum_cleaner": "Vacuum cleaner",
+          "configurable_input_1": "Configurable input 1",
+          "configurable_input_2": "Configurable input 2",
+          "configurable_input_3": "Configurable input 3",
+          "pressure_guard": "Pressure guard"
+        }
+      },
+      "user_mode_remaining_time": {
+        "name": "User mode time left"
+      }
+    },
+    "switch": {
+      "analog_output_manual": {
+        "name": "Analog output {number} manual"
+      },
+      "co2_demand_control": {
+        "name": "CO2 demand control"
+      },
+      "cooling_recovery": {
+        "name": "Cooling recovery"
+      },
+      "daylight_saving_time": {
+        "name": "Automatic daylight saving time"
+      },
+      "digital_output_manual": {
+        "name": "Digital output {number} manual"
+      },
+      "digital_output_manual_state": {
+        "name": "Digital output {number} manual state"
+      },
+      "eco_mode": {
+        "name": "ECO mode"
+      },
+      "external_extract_fan_control": {
+        "name": "External extract fan control"
+      },
+      "external_supply_fan_control": {
+        "name": "External supply fan control"
+      },
+      "extract_fan_manual": {
+        "name": "Extract fan manual"
+      },
+      "free_cooling": {
+        "name": "Free cooling"
+      },
+      "humidity_demand_control": {
+        "name": "Humidity demand control"
+      },
+      "internal_extract_air_sensor": {
+        "name": "Built-in extract air sensor"
+      },
+      "internal_humidity_sensor": {
+        "name": "Built-in humidity sensor"
+      },
+      "low_supply_temperature_alarm": {
+        "name": "Low supply temperature alarm"
+      },
+      "manual_fan_stop_allowed": {
+        "name": "Allow manual fan stop"
+      },
+      "modbus_termination": {
+        "name": "Modbus termination"
+      },
+      "moisture_transfer": {
+        "name": "Moisture transfer"
+      },
+      "passive_house": {
+        "name": "Passive house"
+      },
+      "preheater_high_outdoor_cutoff": {
+        "name": "Preheater off in warm weather"
+      },
+      "startup_wizard": {
+        "name": "Startup wizard"
+      },
+      "supply_fan_manual": {
+        "name": "Supply fan manual"
+      },
+      "triac_output_manual": {
+        "name": "TRIAC output manual"
+      }
+    },
+    "time": {
+      "free_cooling_end": {
+        "name": "Free cooling end"
+      },
+      "free_cooling_start": {
+        "name": "Free cooling start"
+      },
+      "schedule_end": {
+        "name": "{day} period {period} end"
+      },
+      "schedule_start": {
+        "name": "{day} period {period} start"
+      }
+    }
+  }
+}

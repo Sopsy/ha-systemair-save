@@ -1,0 +1,16 @@
+{
+  "domain": "systemair_save",
+  "name": "Systemair SAVE",
+  "categories": ["climate.fans_ventilation"],
+  "codeowners": ["@Sopsy"],
+  "config_flow": true,
+  "connectivity": ["modbus", "network"],
+  "dependencies": ["modbus", "usb"],
+  "documentation": "https://github.com/Sopsy/ha-systemair-save",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Sopsy/ha-systemair-save/issues",
+  "loggers": ["modbus_connection"],
+  "requirements": [],
+  "version": "1.0.0"
+}

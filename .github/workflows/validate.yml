@@ -1,0 +1,48 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -r tests/requirements.txt
+      - run: ruff check custom_components tests
+      - run: ruff format --check custom_components tests
+      - run: python -m mypy --strict --explicit-package-bases custom_components/systemair_save tests
+      - run: python -m coverage run --branch --source=custom_components/systemair_save -m pytest -W error::DeprecationWarning -W "ignore:Inheritance class HomeAssistantApplication from web.Application is discouraged:DeprecationWarning" tests
+      - run: python -m coverage report --show-missing --precision=2
+      - run: python -m coverage report --fail-under=100 custom_components/systemair_save/config_flow.py
+
+  hacs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: HACS validation
+        uses: hacs/action@main
+        with:
+          category: integration
+          comment: false
+
+  hassfest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate integrations
+        uses: home-assistant/actions/hassfest@master
